@@ -56,7 +56,7 @@ Steam 또는 GOG판 Resident Evil / Biohazard HD REMASTER(`bhd.exe`)가 필요�
 | 7 | 일반 아이템 |
 | 8 | 적·크림슨 헤드 (적 표시 중 길게 누르면 부활까지 남은 시간 켜기/끄기) |
 | 9 | 방문한 방 → 공개된 방 → 모든 방 |
-| \(₩) | 한국어 / English |
+| \(₩) | 한국어 / English (언어팩 사용 시 English / 언어팩) |
 | - · + (숫자패드 포함) | 이름 크기 10%씩(50–150%) |
 | [ · ] | 이름 불투명도 10%씩(10–100%) |
 | Shift + - · + | 아이콘 크기 10%씩(50–200%) |
@@ -73,6 +73,7 @@ Steam 또는 GOG판 Resident Evil / Biohazard HD REMASTER(`bhd.exe`)가 필요�
 지도 화면에서 바꾼 설정은 자동으로 저장됩니다. 설정 파일은 `scripts/RE1HD.AnnotatedMap.ini`입니다. 직접 편집하려면 게임을 종료한 뒤 메모장으로 여세요.
 
 - `Modifier=Ctrl`: 아이콘 크기·불투명도 키를 Shift 대신 Ctrl과 함께 누릅니다.
+- 언어팩: 언어팩 파일(예: `RE1HD.AnnotatedMap.th.lang`)을 `scripts/`에 복사하고 `Language=th`로 바꿉니다. 언어팩에 없는 문구는 영어로 나오므로, 이전 버전용 언어팩도 그대로 쓸 수 있습니다. \ 키는 영어와 언어팩을 전환합니다. 언어팩 만들기: [언어팩 안내](docs/LANGUAGE_PACKS.md)(영어).
 - `DoorKey=Unvisited`: 잠긴 문의 열쇠를 문 가운데 대신 아직 가 보지 않은 쪽 방에 표시합니다.
 - `[Colors]`: 분류별 색을 `#RRGGBB`로 바꿉니다. 항목: `Rooms`, `Locks`, `KeyItems`, `Files`, `Puzzles`, `Events`, `CommonItems`, `Enemies`. 없는 항목은 기본색입니다. 예: `CommonItems=#B8BCC4`. 설정을 저장해도 `[Colors]`와 주석은 그대로 남습니다.
 

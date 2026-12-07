@@ -16,7 +16,7 @@ RE1 HD Annotated Map - Survivor's Notes - Resident Evil HD REMASTER
 사용 (지도 화면에서만 작동)
 - 숫자 키: 0 전체 표시, 1 방 이름, 2 잠긴 문·열쇠, 3 핵심 아이템, 4 문서·지도,
   5 퍼즐, 6 이벤트(스포일러), 7 일반 아이템, 8 적, 9 표시 범위(방문한 방 → 공개된 방 → 모든 방),
-  \(₩) 한국어 / English.
+  \(₩) 한국어 / English (언어팩 사용 시 English / 언어팩).
 - 이름 크기: - · + (숫자패드 포함), 불투명도: [ · ]
 - 아이콘 크기: Shift + - · +, 불투명도: Shift + [ · ] (INI의 Modifier=Ctrl이면 Ctrl)
 - 아이템 이름: H (모두 → 일반 아이템 제외 → 끔, 처음에는 끔). 범례 접기: ~
@@ -25,6 +25,7 @@ RE1 HD Annotated Map - Survivor's Notes - Resident Evil HD REMASTER
 - 기본값: 영어, 이름 100%, 불투명도 70%, 아이콘 100%, 아이콘 불투명도 80%, 방문한 방만 표시, 방 이름만 켬.
 - 무기는 핵심 아이템으로, 잠긴 문의 열쇠는 문 가운데에 표시합니다(INI의 DoorKey=Unvisited이면 아직 가 보지 않은 쪽 방).
 - 설정은 scripts/RE1HD.AnnotatedMap.ini에 저장됩니다. [Colors]에서 분류별 색을 #RRGGBB로 바꿀 수 있습니다(저장해도 그대로 남습니다).
+- 언어팩: 언어팩 파일(예: RE1HD.AnnotatedMap.th.lang)을 scripts에 복사하고 INI의 Language를 그 코드(예: th)로 바꿉니다.
 
 제거
 scripts의 RE1HD.AnnotatedMap으로 시작하는 파일을 지웁니다. 다른 ASI 모드가 없으면 dinput8.dll도 지웁니다.
@@ -54,7 +55,7 @@ When upgrading, skip scripts/RE1HD.AnnotatedMap.ini or back it up and restore it
 Controls (on the map screen only)
 - Number keys: 0 all annotations, 1 room names, 2 doors/keys, 3 key items, 4 files/maps,
   5 puzzles, 6 events (spoilers), 7 common items, 8 enemies, 9 scope (visited -> revealed -> all rooms),
-  \ (won sign on Korean keyboards) Korean / English.
+  \ (won sign on Korean keyboards) Korean / English (with a language pack: English / pack).
 - Name size: - · + (numpad too). Opacity: [ · ]
 - Icon size: Shift + - · +. Icon opacity: Shift + [ · ] (Ctrl with Modifier=Ctrl in the INI).
 - Item names: H (all → all except common items → off; off at first). Fold the legend: ~
@@ -63,6 +64,7 @@ Controls (on the map screen only)
 - Defaults: English, name size 100%, opacity 70%, icon size 100%, icon opacity 80%, visited rooms, room names only.
 - Weapons are key items, and a locked door's key is shown on the door (with DoorKey=Unvisited in the INI, in the room not visited yet).
 - Settings are saved in scripts/RE1HD.AnnotatedMap.ini. [Colors] sets a colour per category as #RRGGBB (saving keeps it).
+- Language packs: copy the pack file (for example RE1HD.AnnotatedMap.th.lang) into scripts and set Language in the INI to its code (for example th).
 
 Uninstall
 Delete the files in scripts that start with RE1HD.AnnotatedMap. If you have no other ASI mods, delete dinput8.dll too.

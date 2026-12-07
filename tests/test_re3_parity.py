@@ -35,6 +35,8 @@ static int CopyFileA(const char *a, const char *b, int fail) { return 1; }
 static unsigned GetLastError(void) { return 0; }
 static int MoveFileExA(const char *a, const char *b, unsigned f) { moved++; strcpy(moved_from, a); strcpy(moved_to, b); return f == (MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); }
 static int DeleteFileA(const char *a) { deleted++; return 1; }
+static int lstrcmpiA(const char *a, const char *b) { return strcasecmp(a, b); }
+static char *lstrcpynA(char *d, const char *s, int n) { strncpy(d, s, n - 1); d[n - 1] = 0; return d; }
 static void log_line(const char *s) { logged++; }
 static int map_open(void) { return 0; }
 static int game_in_front(void) { return 0; }
@@ -93,6 +95,19 @@ int main(void) {
     ini("Enemies", "#ff00ff00", 0, 0); load_colors(); assert(cat_color[COL_ENEMY] == color_default[COL_ENEMY]);   /* eight digits are not a colour */
     ini("CommonItems", " #010203 ", 0, 0); load_colors(); assert(cat_color[COL_COMMON] == 0x010203);
     ini(0, 0, 0, 0); load_colors(); assert(cat_color[COL_KEY] == color_default[COL_KEY]);                          /* removed from the INI: default again */
+    /* Language packs: Language=<code> starts with the pack; Pack remembers it while English or Korean is shown; a missing pack keeps the INI */
+    ini("Language", "th", 0, 0); assert(english && !strcmp(lang_keep, "th") && !strcmp(pack_want, "th"));
+    nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "th") && !strcmp(saved("Pack"), "th"));
+    ini("Language", "en", "Pack", "th"); assert(english && !lang_keep[0] && !strcmp(pack_want, "th"));
+    nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "en") && !strcmp(saved("Pack"), "th"));
+    ini("Language", "ko", "Pack", "th"); assert(!english && !lang_keep[0]);
+    nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "ko") && !strcmp(saved("Pack"), "th"));
+    ini("Language", "EN", 0, 0); assert(english && !lang_keep[0] && !pack_want[0]);
+    nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "en") && !saved("Pack"));
+    pack_count = 3; strcpy(pack_code, "th"); pack_on = 1;
+    nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "th") && !strcmp(saved("Pack"), "th"));
+    pack_on = 0; nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "en") && !strcmp(saved("Pack"), "th"));
+    pack_count = 0;
     fail_write = 1; nwritten = 0; moved = deleted = logged = 0; save_settings();
     assert(moved == 0 && deleted == 1 && logged == 1);                                           /* a failed write keeps the INI */
     return 0;

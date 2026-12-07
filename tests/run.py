@@ -12,4 +12,8 @@ with tempfile.TemporaryDirectory() as d:
     out=Path(d)/'enemy'
     subprocess.run(['clang','-I',str(ROOT/'src'),str(ROOT/'tests/test_enemy_rec.c'),'-o',str(out)],check=True)
     subprocess.run([str(out)],check=True)
+    out=Path(d)/'langpack'
+    subprocess.run(['clang','-fsanitize=address,undefined','-I',str(ROOT/'src'),str(ROOT/'tests/test_langpack.c'),'-o',str(out)],check=True)
+    subprocess.run([sys.executable,str(ROOT/'tools/langpack.py'),'export','-o',str(Path(d)/'kr.lang')],check=True)
+    subprocess.run([str(out),str(Path(d)/'kr.lang')],check=True)
 print('PASS: portable runtime/state/atlas/snapshot suite')

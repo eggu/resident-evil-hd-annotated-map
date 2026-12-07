@@ -26,7 +26,8 @@ typedef unsigned U32; typedef long LONG; typedef unsigned char BYTE; typedef uns
 #define VK_OEM_6 0xdd
 #define VK_OEM_5 0xdc
 static volatile LONG hidden, english, all_off, visibility, crimson_time, legend_open = 1, name_size = 100, name_opacity = 70, icon_size = 100, icon_opacity = 80;
-static volatile LONG item_names, modifier_vk = VK_SHIFT;
+static volatile LONG item_names, modifier_vk = VK_SHIFT, pack_on;
+static unsigned pack_count; static char lang_keep[9];
 #define CRIMSON_KIND 8
 #define GROUPS 7
 #define EVENT_KIND 6
@@ -68,6 +69,8 @@ int main(void) {
     tap('0'); assert(all_off == 1); tap('0'); assert(all_off == 0);
     for (int old = 0; old < 1; old++) { visibility = 0; tap('8'); assert(visibility == 0 && hidden == 256); tap('8'); }               /* 8 no longer changes the scope */
     hidden = 0; english = 1; tap('9'); assert(english == 1);                                                                          /* 9 no longer changes the language */
+    pack_count = 5; pack_on = 1; lang_keep[0] = 't';                                                                                  /* a pack is loaded: backslash is English <-> pack */
+    tap(VK_OEM_5); assert(english == 1 && pack_on == 0 && !lang_keep[0]); tap(VK_OEM_5); assert(english == 1 && pack_on == 1);
     return 0;
 }
 '''

@@ -51,6 +51,7 @@ typedef struct { float l, t, r, b; } Box;
 typedef struct { Box box; U32 weight; } Occupied;
 static const Size labels[LABEL_COUNT] = {%s};
 static const Size legend_text[LT_COUNT] = {%s};
+static const Size *lab = labels;
 static U32 image_w(U32 i) { return i < LABEL_COUNT ? labels[i].w : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].w : 4; }
 static U32 image_h(U32 i) { return i < LABEL_COUNT ? labels[i].h : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].h : 4; }
 static LONG english, all_off, hidden, name_opacity = 70, name_size = 100, visibility, icon_size = 100, icon_opacity = 80;

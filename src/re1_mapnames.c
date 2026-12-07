@@ -37,6 +37,8 @@ typedef struct { float x, y, z, rhw; U32 color; float u, v; } Vertex; /* FVF XYZ
 #include "save_points.h"
 #include "name_lines.h"
 #include "colors.h"
+#include "langpack.h"
+#include "text_keys.h"
 
 /* Per-build addresses (image base 0x400000, no relocations). RVAs are added to exe, VAs are absolute.
  * Picked by the in-memory PE header (TimeDateStamp + SizeOfImage); any other build patches nothing. */
@@ -138,6 +140,11 @@ static const int toggle_kind[GROUPS] = {0, 1, 4, 5, 2, 6, 7}; /* HiddenKinds bit
 #define ITEM_ICON_PX 36 /* ordinary item icon size at 1440p (sprites are 32px); user: 90% of 40 */
 static volatile LONG hidden;       /* bit per kind */
 static volatile LONG english = 1;  /* default English */
+static volatile LONG pack_on;      /* a language pack is loaded and chosen: shown instead of English (backslash: English <-> pack) */
+static U32 pack_count;             /* entries of the loaded pack, 0 = none (langpack.h) */
+static char pack_code[9];
+static char lang_keep[9];          /* INI Language is a pack code: start with the pack shown; kept in the INI if the pack does not load */
+static char pack_want[9];          /* pack to load: the Language code, else INI Pack (the last pack, also while English is shown) */
 static volatile LONG all_off;      /* key 0: hide every marker, keep the legend */
 static volatile LONG visibility; /* 0 visited, 1 revealed, 2 all */
 static volatile LONG crimson_time; /* show minutes left beside Crimson Heads; hold key 7 */
@@ -173,7 +180,8 @@ static void save_settings(void) {
     PUT_INT("Legend", legend_open != 0);
     PUT_INT("Visibility", visibility);
     PUT_INT("HiddenKinds", hidden);
-    PUT_STR("Language", english ? "en" : "ko");
+    PUT_STR("Language", pack_count ? (pack_on ? pack_code : "en") : !english ? "ko" : lang_keep[0] ? lang_keep : "en");
+    if (pack_count || pack_want[0]) PUT_STR("Pack", pack_count ? pack_code : pack_want);
     PUT_STR("Enabled", all_off ? "0" : "1");
     PUT_STR("CrimsonTime", crimson_time ? "1" : "0");
     PUT_STR("Modifier", modifier_vk == VK_CONTROL ? "Ctrl" : "Shift");
@@ -213,7 +221,11 @@ static int load_settings(void) {
      * bits are kinds, not key numbers, so the new numbering needs no change of the saved toggles. */
     if (version < 4) hidden |= 1 << EVENT_KIND;
     GetPrivateProfileStringA("AnnotatedMap", "Language", "en", v, sizeof v, ini_path);
-    english = !(v[0] == 'k' && v[1] == 'o');
+    english = lstrcmpiA(v, "ko") != 0;
+    lang_keep[0] = 0;
+    if (english && lstrcmpiA(v, "en")) lstrcpynA(lang_keep, v, sizeof lang_keep); /* a pack's code: load_language_pack */
+    GetPrivateProfileStringA("AnnotatedMap", "Pack", "", v, sizeof v, ini_path);
+    lstrcpynA(pack_want, lang_keep[0] ? lang_keep : v, sizeof pack_want);
     all_off = !GetPrivateProfileIntA("AnnotatedMap", "Enabled", 1, ini_path);
     crimson_time = GetPrivateProfileIntA("AnnotatedMap", "CrimsonTime", 0, ini_path) != 0;
     GetPrivateProfileStringA("AnnotatedMap", "Modifier", "Shift", v, sizeof v, ini_path);
@@ -363,13 +375,23 @@ static U32 nverts[LAYERS][MAXPAGES];
 static U32 layer, emit_color = 0xffffffff; /* destination layer and vertex diffuse (alpha) for emit() */
 #define PX_ 14,14,18,255
 static const BYTE panel_px[4 * 4 * 4] = {PX_,PX_,PX_,PX_,PX_,PX_,PX_,PX_,PX_,PX_,PX_,PX_,PX_,PX_,PX_,PX_};
-static U32 image_w(U32 i) { return i < LABEL_COUNT ? labels[i].w : i == PANEL_IMAGE ? 4 : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].w : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].w : i >= ICON_FIRST ? icons[i - ICON_FIRST].w : CRIMSON_ATLAS_W; }
-static U32 image_h(U32 i) { return i < LABEL_COUNT ? labels[i].h : i == PANEL_IMAGE ? 4 : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].h : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].h : i >= ICON_FIRST ? icons[i - ICON_FIRST].h : CRIMSON_ATLAS_H; }
-static const BYTE *image_px(U32 i) { return i < LABEL_COUNT ? labels[i].px : i == PANEL_IMAGE ? panel_px : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].px : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].px : i >= ICON_FIRST ? icons[i - ICON_FIRST].px : crimson_atlas; }
+/* Language pack (langpack.h, tools/langpack.py): loaded once at start, it replaces English text images by key. The game
+ * thread shows it while shown_pack is set: lab then points at pack_labels (English rows with the pack's images and room-name
+ * geometry) and pack_img gives the pack's legend and item-name images. Untranslated texts keep English. */
+static LpEntry pack_entries[LP_MAX_ENTRIES];
+static Label pack_labels[LABEL_COUNT];
+static const LpEntry *pack_img[IMAGES];
+static NameLines pack_lines[IMAGES];
+static LONG shown_pack; /* game thread: the pack is what the atlas and lab hold now */
+static const Label *lab = labels; /* every label read goes through this: labels, or pack_labels while the pack is shown */
+static U32 image_w(U32 i) { return i < LABEL_COUNT ? lab[i].w : shown_pack && pack_img[i] ? pack_img[i]->w : i == PANEL_IMAGE ? 4 : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].w : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].w : i >= ICON_FIRST ? icons[i - ICON_FIRST].w : CRIMSON_ATLAS_W; }
+static U32 image_h(U32 i) { return i < LABEL_COUNT ? lab[i].h : shown_pack && pack_img[i] ? pack_img[i]->h : i == PANEL_IMAGE ? 4 : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].h : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].h : i >= ICON_FIRST ? icons[i - ICON_FIRST].h : CRIMSON_ATLAS_H; }
+static const BYTE *image_px(U32 i) { return i < LABEL_COUNT ? lab[i].px : shown_pack && pack_img[i] ? pack_img[i]->px : i == PANEL_IMAGE ? panel_px : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].px : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].px : i >= ICON_FIRST ? icons[i - ICON_FIRST].px : crimson_atlas; }
 static int taller(const void *a, const void *b) {
     return (int)image_h(*(const U32 *)b) - (int)image_h(*(const U32 *)a);
 }
 /* ponytail: shelf packing by descending height (~2 pages today); MAXRECTS if pages ever run out. */
+static int atlas_full;
 static void pack(void) {
     static U32 order[IMAGES];
     U32 x = 0, y = 0, row = 0, page = 0;
@@ -383,6 +405,7 @@ static void pack(void) {
         x += w;
         if (h > row) row = h;
     }
+    atlas_full = page >= MAXPAGES;
     npages = page < MAXPAGES ? page + 1 : MAXPAGES;
 }
 /* The game draws a 16:9 picture centred in any back buffer (any display mode, also Fusion Fix's). Layout stays in
@@ -418,6 +441,93 @@ static int make_pages(void *dev) {
         pages[p] = t;
     }
     return 1;
+}
+/* Game thread, before the atlas is used: follow pack_on (the backslash key). A switch repacks and re-uploads the atlas. A pack
+ * whose images do not fit the atlas pages is turned off for the session (English stays) and logged. */
+static void follow_pack(void) {
+    LONG want = pack_on && pack_count;
+    if (want == shown_pack) return;
+    shown_pack = want;
+    lab = want ? pack_labels : labels;
+    pack();
+    page_device = 0; /* make_pages releases the old pages and uploads these */
+    if (want && atlas_full) {
+        pack_count = 0; pack_on = 0; shown_pack = 0; lab = labels;
+        pack();
+        log_line("language pack: images do not fit the atlas; English shown\r\n");
+    }
+}
+/* Build the pack tables from the parsed entries (load_language_pack). Returns how many English texts the pack covers. */
+static U32 apply_pack(void) {
+    U32 covered = 0;
+    for (U32 i = 0; i < LABEL_COUNT; i++) {
+        const LpEntry *e = lp_find(pack_entries, pack_count, label_key[i]);
+        pack_labels[i] = labels[i];
+        if (!e) continue;
+        Label *l = &pack_labels[i];
+        l->w = e->w; l->h = e->h; l->px = e->px;
+        if (e->has_geometry && l->kind == 0) { l->x = e->x; l->y = e->y; l->ax = e->ax; l->ay = e->ay; }
+        pack_img[i] = e;
+        covered++;
+    }
+    for (U32 k = 0; k < LT_COUNT; k++) if ((pack_img[TEXT_FIRST + k] = lp_find(pack_entries, pack_count, lt_key[k])) != 0) covered++;
+    for (U32 k = 0; k < NT_COUNT; k++) if ((pack_img[NAME_FIRST + k] = lp_find(pack_entries, pack_count, nt_key[k])) != 0) covered++;
+    for (U32 i = 0; i < IMAGES; i++) {
+        const LpEntry *e = pack_img[i];
+        if (!e || e->nlines < 2) continue;
+        pack_lines[i].image = (unsigned short)(i >= NAME_FIRST ? i - NAME_FIRST : i);
+        pack_lines[i].lines = (unsigned char)e->nlines;
+        for (U32 n = 0; n < e->nlines; n++) {
+            pack_lines[i].line[n].y0 = e->line[n][0]; pack_lines[i].line[n].y1 = e->line[n][1];
+            pack_lines[i].line[n].x0 = e->line[n][2]; pack_lines[i].line[n].x1 = e->line[n][3];
+        }
+    }
+    return covered;
+}
+/* INI Language=<code> (other than en/ko) or Pack=<code>: read RE1HD.AnnotatedMap.<code>.lang beside the INI once, at start, shown
+ * if Language named it. Any error keeps English and logs why. The file buffer stays allocated for the session: the entries point into it. */
+static void load_language_pack(void) {
+    static const char *const why[] = {"", "file too short", "not a language pack", "made for a newer version of the mod",
+        "bad entry count", "bad entry", "entries out of order", "extra bytes at the end", "bad language code"};
+    char path[MAX_PATH + 16], line[MAX_PATH + 128], code[9];
+    int n = lstrlenA(ini_path);
+    if (!pack_want[0] || !english || n < 4 || n + 12 >= (int)sizeof path) return; /* Language=ko: built-in Korean, no pack */
+    for (const char *c = pack_want; *c; c++)
+        if (!((*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') || *c == '_' || *c == '-')) {
+            log_line("language pack: Language must be en, ko or a pack code (a-z, 0-9, _ or -); English shown\r\n");
+            return;
+        }
+    lstrcpynA(path, ini_path, n - 2); /* "...\RE1HD.AnnotatedMap." */
+    lstrcatA(path, pack_want);
+    lstrcatA(path, ".lang");
+    HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    if (f == INVALID_HANDLE_VALUE) {
+        wsprintfA(line, "language pack %s: %s not found; English shown\r\n", pack_want, path);
+        log_line(line);
+        return;
+    }
+    DWORD size = GetFileSize(f, 0), got = 0;
+    BYTE *buf = size && size <= 64u << 20 ? (BYTE *)HeapAlloc(GetProcessHeap(), 0, size) : 0;
+    int ok = buf && ReadFile(f, buf, size, &got, 0) && got == size;
+    CloseHandle(f);
+    int r = ok ? lp_parse(buf, size, pack_entries, LP_MAX_ENTRIES, code) : 0;
+    if (!ok || r <= 0 || lstrcmpiA(code, pack_want)) {
+        wsprintfA(line, "language pack %s: %s; English shown\r\n", pack_want,
+                  !ok ? "unreadable or over 64 MB" : r <= 0 ? why[-r] : "its code differs from the file name");
+        log_line(line);
+        if (buf) HeapFree(GetProcessHeap(), 0, buf);
+        return;
+    }
+    pack_count = (U32)r;
+    lstrcpyA(pack_code, code);
+    U32 covered = apply_pack(), texts = 0;
+    for (U32 i = 0; i < LABEL_COUNT; i++) texts += label_key[i] != 0;
+    for (U32 k = 0; k < LT_COUNT; k++) texts += lt_key[k] != 0;
+    for (U32 k = 0; k < NT_COUNT; k++) texts += nt_key[k] != 0;
+    pack_on = lang_keep[0] != 0;
+    lang_keep[0] = 0;
+    wsprintfA(line, "language pack %s: %u images, %u of %u texts translated (the rest in English)\r\n", pack_code, pack_count, covered, texts);
+    log_line(line);
 }
 
 static void set_states(void *dev) {
@@ -684,7 +794,7 @@ static void room_name_side(int room, float *px, float *py) {
 /* Centre x and bottom y (screen px) of the room name drawn for `room` in the current language; 0 when the room has none. */
 static int room_name_spot(U32 room, float ox, float oy, float sx, float sy, float tk, float *cx, float *bottom) {
     for (U32 i = 0; i < LABEL_COUNT; i++) {
-        const Label *l = &labels[i];
+        const Label *l = &lab[i];
         if (l->kind != 0 || (U32)l->room != room || l->flag >= KEROSENE_FLAG || (l->lang && l->lang != (english ? 2u : 1u))) continue;
         float x = ((int)(ZX(l->x) + ox)) * sx, y = ((int)(ZY(l->y) + oy)) * sy;
         *cx = x - l->ax * tk + l->w * tk / 2;
@@ -865,7 +975,7 @@ static Label synth_store[SYN_COUNT];
 #define DOC_ICON 18    /* icons[17]: the document badge every file row uses */
 #define EVENT_ICON 15  /* icons[14]: the purple ? diamond (assets/icons/badge-event.png) */
 static const Label *mark_label(U32 i) {
-    if (i < LABEL_COUNT) return &labels[i];
+    if (i < LABEL_COUNT) return &lab[i];
     Label *l = &synth_store[i - LABEL_COUNT];
     const Synth *s = &synth_marks[i - LABEL_COUNT];
     l->kind = (int)s->kind; l->room = (int)s->room; l->room2 = -1; l->area = s->area; l->floor = s->floor; l->flag = s->flag; l->chr = s->chr;
@@ -879,6 +989,7 @@ static int cat_color_of(int cat) {
 }
 /* Line bands of a name image (name_lines.h), 0 for a one-line name. */
 static const NameLines *lines_of(U32 image) {
+    if (shown_pack && image < IMAGES && pack_img[image]) return pack_lines[image].lines ? &pack_lines[image] : 0;
     if (image < LABEL_COUNT) { for (U32 n = 0; n < LABEL_LINES_COUNT; n++) if (label_lines[n].image == image) return &label_lines[n]; }
     else if (image >= NAME_FIRST) { for (U32 n = 0; n < NAMETEXT_LINES_COUNT; n++) if (nametext_lines[n].image == image - NAME_FIRST) return &nametext_lines[n]; }
     return 0;
@@ -1074,16 +1185,16 @@ static void build_legend(const U32 *b1, float k, U32 W, U32 H) {
     }
     for (U32 lang = 0; lang < 2; lang++) { /* widest of both languages and of every state: a stable panel */
         U32 b = LEGEND_FIRST + lang * LEGEND_PER_LANG, l = TEXT_FIRST + lang * LT_PER_LANG;
-        for (U32 r = 0; r < 9; r++) { float w = labels[b + LG_ROW + r].w * k; if (w > col[r < 5 ? 0 : 1]) col[r < 5 ? 0 : 1] = w; }
+        for (U32 r = 0; r < 9; r++) { float w = lab[b + LG_ROW + r].w * k; if (w > col[r < 5 ? 0 : 1]) col[r < 5 ? 0 : 1] = w; }
         for (U32 i = 0; i < 3; i++) {
-            if (labels[b + LG_SCOPE + i].w * k > col[1]) col[1] = labels[b + LG_SCOPE + i].w * k;
+            if (lab[b + LG_SCOPE + i].w * k > col[1]) col[1] = lab[b + LG_SCOPE + i].w * k;
             if (quad_w(l + LT_ITEM_NAMES + i, k) > col[0]) col[0] = quad_w(l + LT_ITEM_NAMES + i, k);
         }
         if (quad_w(l + LT_LANG, k) > col[1]) col[1] = quad_w(l + LT_LANG, k);
-        if (labels[b + LG_TITLE].w * k + quad_w(l + LT_HIDE, k) > tw + hw_hide) { tw = labels[b + LG_TITLE].w * k; hw_hide = quad_w(l + LT_HIDE, k); }
+        if (lab[b + LG_TITLE].w * k + quad_w(l + LT_HIDE, k) > tw + hw_hide) { tw = lab[b + LG_TITLE].w * k; hw_hide = quad_w(l + LT_HIDE, k); }
         if (quad_w(LG_ZOOM + lang, k) > zw) zw = quad_w(LG_ZOOM + lang, k);
     }
-    th = labels[base + LG_TITLE].h * k;
+    th = lab[base + LG_TITLE].h * k;
     float hide_gap = 14 * k, hh = th + 6 * k, cw = col[0] + gap + col[1], hw = tw + hide_gap + hw_hide;
     float w = 2 * pad + (cw > hw ? cw : hw);
     U32 zoom_row = LG_ZOOM + (english ? 1 : 0);
@@ -1095,7 +1206,7 @@ static void build_legend(const U32 *b1, float k, U32 W, U32 H) {
     legend_panel(x0, y0, w, h);
     float x = x0 + pad, y = y0 + pad, x1 = x + col[0] + gap;
     legend_quad(base + LG_TITLE, x, y, k, COLOR_WHITE);
-    legend_quad(lt + LT_HIDE, x + labels[base + LG_TITLE].w * k + hide_gap, y + th - image_h(lt + LT_HIDE) * k, k, COLOR_READOUT);
+    legend_quad(lt + LT_HIDE, x + lab[base + LG_TITLE].w * k + hide_gap, y + th - image_h(lt + LT_HIDE) * k, k, COLOR_READOUT);
     y += hh;
     for (U32 r = 0; r < 9; r++) {
         int on = !all_off && (r == 0 || !(hidden >> row_kind[r] & 1));
@@ -1149,7 +1260,7 @@ static void build_kerosene(U32 i, float cx, float cy, float tk, U32 W, U32 H) {
 static void draw(void *dev) {
     BYTE *map = (BYTE *)map_object, *mgr, *ren;
     void *surface = 0, *state = 0; SurfaceDesc desc;
-    static struct { void *dev; U32 session, area, floor, W, H, BW, BH; float ox, oy, zx, zy; LONG zoom; LONG hidden, english, all_off, visibility, name_size, name_opacity, crimson_time, icon_size, icon_opacity, item_names, legend_open, modifier_vk; } view, seen;
+    static struct { void *dev; U32 session, area, floor, W, H, BW, BH; float ox, oy, zx, zy; LONG zoom; LONG hidden, english, pack, all_off, visibility, name_size, name_opacity, crimson_time, icon_size, icon_opacity, item_names, legend_open, modifier_vk; } view, seen;
     if (!map || frame - map_frame > 3) { draw_trace(1, frame, map_frame, (U32)map, 0); return; }
     if (!readable(map, 0x62a0)) { draw_trace(2, (U32)map, 0, 0, 0); return; }
     /* Native +0x629c: 0 map, 1 item-box selection/list, 2 selected box contents. */
@@ -1171,6 +1282,7 @@ static void draw(void *dev) {
         draw_trace(6, W, H, desc.w, desc.h); return;
     }
     fit_screen(desc.w, desc.h, W, H);
+    follow_pack();
     if (!make_pages(dev)) return;
     static U32 drawn_frame;
     if (frame - drawn_frame > 3) map_opening++; /* a new opening of the map screen (crimson log once each) */
@@ -1191,7 +1303,7 @@ static void draw(void *dev) {
         live_ready = 1;
     }
     view.dev = dev; view.session = map_session; view.area = area; view.floor = floor; view.W = W; view.H = H; view.BW = desc.w; view.BH = desc.h; view.zoom = zoom_on; view.zx = zoom_on ? zoom_x : 0; view.zy = zoom_on ? zoom_y : 0;
-    view.ox = ox; view.oy = oy; view.hidden = hidden; view.english = english; view.all_off = all_off;
+    view.ox = ox; view.oy = oy; view.hidden = hidden; view.english = english; view.pack = shown_pack; view.all_off = all_off;
     view.visibility = visibility; view.name_size = name_size; view.name_opacity = name_opacity; view.crimson_time = crimson_time;
     view.icon_size = icon_size; view.icon_opacity = icon_opacity; view.item_names = item_names; view.legend_open = legend_open; view.modifier_vk = modifier_vk;
     if (memcmp(&view, &seen, sizeof view)) { seen = view; build(mgr, area, floor, ox, oy, W, H, live, nlive, cur); }
@@ -1258,7 +1370,7 @@ static void poll_keys(void) {
         int key = keys[i];
         if (!key_rest_step(&rest[i], (GetAsyncKeyState(key) & 0x8000) != 0, GetTickCount())) continue;
         if (i < GROUPS) InterlockedXor(&hidden, 1 << toggle_kind[i]);
-        else if (key == VK_OEM_5) InterlockedXor(&english, 1);
+        else if (key == VK_OEM_5) { lang_keep[0] = 0; if (pack_count) InterlockedXor(&pack_on, 1); else InterlockedXor(&english, 1); }
         else if (key == '9') visibility = (visibility + 1) % 3;
         else if (key == '0') InterlockedXor(&all_off, 1);
         else if (key == 'H') item_names = item_names == 1 ? 2 : item_names == 2 ? 0 : 1; /* all -> no common -> hidden -> all */
@@ -1619,6 +1731,7 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, void *reserved) {
         lstrcpyA(path + n - 3, "log");
         log_file = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0, CREATE_ALWAYS, 0, 0);
         load_colors();
+        load_language_pack();
         if (migrate) { save_settings(); log_line("settings: INI rewritten once with Version 4\r\n"); }
         exe = (BYTE *)GetModuleHandleA(0);
         if (exe != (BYTE *)0x400000) {

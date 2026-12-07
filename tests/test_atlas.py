@@ -20,7 +20,9 @@ name_sizes = [(int(w), int(h)) for w, h in re.findall(r'^\{(\d+),(\d+),ntpx\d+,'
 assert len(name_sizes) == int(re.search(r'#define NT_COUNT (\d+)', (HERE / 'item_name_text.h').read_text())[1])
 prog = '''#include <assert.h>
 #include <stdlib.h>
-typedef unsigned U32; typedef unsigned char BYTE;
+typedef unsigned U32; typedef unsigned char BYTE; typedef long LONG;
+#include "langpack.h"
+#include "name_lines.h"
 typedef struct { float x, y, z, rhw; U32 color; float u, v; } Vertex;
 typedef struct { U32 w, h; const BYTE *px; } Label;
 #define LABEL_COUNT %d
@@ -64,7 +66,7 @@ int main(void) {
 with tempfile.TemporaryDirectory() as d:
     c, exe = Path(d) / 'atlas.c', Path(d) / 'atlas'
     c.write_text(prog)
-    subprocess.run(['clang', '-w', str(c), '-o', str(exe)], check=True)
+    subprocess.run(['clang', '-w', '-I', str(HERE), str(c), '-o', str(exe)], check=True)
     pages = subprocess.run([str(exe)]).returncode
     assert 1 <= pages <= 4, pages
 print(f'PASS: {len(sizes) + icon_n + len(text_sizes) + len(name_sizes) + 1} images packed on {pages} page(s) of 2048px with 2px gaps; emit maps UVs into the page')

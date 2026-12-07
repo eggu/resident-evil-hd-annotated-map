@@ -71,6 +71,8 @@ typedef unsigned U32;
 #define NAME_FIRST 5000
 #include "name_lines.h"
 static U32 W_[6000], H_[6000];
+#define IMAGES 6000
+static int shown_pack; static const void *pack_img[IMAGES]; static NameLines pack_lines[IMAGES]; /* no pack: built-in bands */
 static U32 image_w(U32 i) { return W_[i]; }
 static U32 image_h(U32 i) { return H_[i]; }
 static struct { U32 i; float x, y, w, h, u0, v0, u1, v1; } op[8]; static int nop;

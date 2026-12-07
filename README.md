@@ -56,7 +56,7 @@ The keys work on the map screen only, and the legend shows the current state.
 | 7 | Common items |
 | 8 | Enemies and Crimson Heads (hold while enemies are on: time left until revival on/off) |
 | 9 | Visited rooms → revealed rooms → all rooms |
-| \ (₩) | Korean / English |
+| \ (₩) | Korean / English (with a language pack: English / pack) |
 | - · + (numpad too) | Name size in 10% steps (50–150%) |
 | [ · ] | Name opacity in 10% steps (10–100%) |
 | Shift + - · + | Icon size in 10% steps (50–200%) |
@@ -73,6 +73,7 @@ Reopening the map returns to 1x.
 Settings changed on the map screen are saved automatically in `scripts/RE1HD.AnnotatedMap.ini`. To edit it by hand, close the game and open it in Notepad.
 
 - `Modifier=Ctrl`: use Ctrl instead of Shift with the icon size and opacity keys.
+- Language packs: copy the pack file (for example `RE1HD.AnnotatedMap.th.lang`) into `scripts/` and set `Language=th`. Texts the pack does not cover stay in English, so a pack made for an earlier version of this mod keeps working. The \ key then switches between English and the pack. Making a pack: [language pack guide](docs/LANGUAGE_PACKS.md).
 - `DoorKey=Unvisited`: show a locked door's key in the room you have not visited yet instead of on the door.
 - `[Colors]`: change a category's colour as `#RRGGBB`. Keys: `Rooms`, `Locks`, `KeyItems`, `Files`, `Puzzles`, `Events`, `CommonItems`, `Enemies`. A missing key keeps the default, for example `CommonItems=#B8BCC4`. Saving settings keeps `[Colors]` and your comments.
 
