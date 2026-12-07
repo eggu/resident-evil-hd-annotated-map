@@ -18,7 +18,7 @@ Commands:
   template  write the English strings to translate (JSON)
   build     render a pack from a translation JSON with a font of the translator's choice (needs Pillow with raqm for
             scripts with combining marks, such as Thai)
-  export    write the built-in Korean as a pack (reference and test of the format)
+  export    write the Korean pack (RE1HD.AnnotatedMap.ko.lang) from the Korean rows of the text headers
   keys      regenerate src/text_keys.h (run after any tool that changes the text headers)
   info      list a pack's header and entry count"""
 from __future__ import annotations
@@ -109,11 +109,6 @@ def row_fields(line: str) -> list[str]:
 def label_slots(h: dict, blank: set[int]) -> list[Slot]:
     rows, d = h['rows'], h['def']
     first, per, count = d['LEGEND_FIRST'], d['LEGEND_PER_LANG'], d['LABEL_COUNT']
-    korean_of = {}
-    for i, line in enumerate(rows[:first]):
-        f = row_fields(line)
-        if f[0] in '012345' and f[7] == '1':
-            korean_of[tuple(f[:7])] = i
     out = []
     for i, line in enumerate(rows):
         f, text = row_fields(line), comment(line)
@@ -124,7 +119,9 @@ def label_slots(h: dict, blank: set[int]) -> list[Slot]:
             text = MARK.sub('', text).strip()
             style = 'room' if kind == 0 else 'name%d' % kind
             context = ','.join(f[1:7])  # room, room2, area, floor, flag, chr: the same English can stand for different texts
-            korean = korean_of.get(tuple(f[:7]))
+            prev = row_fields(rows[i - 1]) if i else []
+            korean = i - 1 if prev[:7] == f[:7] and prev[7] == '1' else None  # the generators write each Korean row just
+            # before its English one; place fields alone are not unique ('(0)'..'(4) Stone & Metal Object' share them)
         elif first + per <= i < first + 2 * per or i == count - 1:
             text = text[len('legend '):]
             style = 'legend-small' if int(f[13]) < 22 else 'legend'
@@ -222,8 +219,8 @@ def as_f32(values) -> tuple[float, float, float, float] | None:
 
 
 def write_pack(path: Path, code: str, entries: dict[int, Entry]) -> None:
-    if not CODE.match(code) or code in ('en', 'ko'):
-        raise SystemExit('language code must be 1-8 of a-z 0-9 _ - and not en/ko: %r' % code)
+    if not CODE.match(code) or code == 'en':
+        raise SystemExit('language code must be 1-8 of a-z 0-9 _ - and not en (built in): %r' % code)
     if len(entries) > MAX_ENTRIES:
         raise SystemExit('too many entries: %d' % len(entries))
     out = [HEADER.pack(MAGIC, FORMAT, len(entries), code.encode('ascii'), 0)]
@@ -302,6 +299,50 @@ def export_builtin(korean: bool) -> dict[int, Entry]:
             w, hh, px, geometry, bands = int(w), int(hh), nt_px[name], None, name_bands.get(at, ())
         entries[s.key] = Entry(s.key, w, hh, px, geometry, bands)
     return entries
+
+
+# ---- the ASI without Korean ---------------------------------------------------------------------------------------
+def korean_rows(h: dict) -> dict[str, set[int]]:
+    """Table indices of every Korean text image: the rows the Korean pack replaces and the build blanks."""
+    d, rows = h['def'], h['rows']
+    first, per, count = d['LEGEND_FIRST'], d['LEGEND_PER_LANG'], d['LABEL_COUNT']
+    labels = {i for i, line in enumerate(rows[:first]) if row_fields(line)[0] in '012345' and row_fields(line)[7] == '1'}
+    labels |= set(range(first, first + per)) | {count - 2}
+    return {'L': labels, 'T': set(range(d['LT_PER_LANG'])), 'N': {k for k, r in enumerate(h['nt']) if r[4] == '1'}}
+
+
+def blank_korean(h: dict | None = None) -> dict[str, str]:
+    """labels.h, legend_text.h and item_name_text.h with each Korean image cut to one transparent pixel (since 1.1.0
+    Korean ships as the ko pack). Indices and every other image stay, so the runtime tables are unchanged."""
+    h = h or read_headers()
+    ko = korean_rows(h)
+    out = {}
+    blank = set()
+    start = h['labels'].index('static const Label labels[]={')
+    head, table = h['labels'][:start], h['labels'][start:]
+    lines, n = table.split('\n'), -1
+    for j, line in enumerate(lines):
+        if not line.startswith('{'):
+            continue
+        n += 1
+        if n in ko['L']:
+            f = row_fields(line)
+            blank.add(f[14])
+            lines[j] = re.sub(r'^(\{(?:[^,]*,){12})\d+,\d+,(px\d+)', r'\g<1>1,1,\2', line)
+    kept = {row_fields(l)[14] for i, l in enumerate(h['rows']) if i not in ko['L']}
+    assert not blank & kept, 'a Korean raster is shared with a kept row'
+    head = re.sub(r'static const unsigned char (px\d+)\[\]=\{[^}]*\};',
+                  lambda g: 'static const unsigned char %s[]={0,0,0,0};' % g[1] if g[1] in blank else g[0], head)
+    out['labels.h'] = head + '\n'.join(lines)
+    for name, key, prefix, rows, pattern in (
+            ('legend_text.h', 'legend', 'ltpx', h['lt'], r'^\{(\d+),(\d+),(ltpx\d+)\}'),
+            ('item_name_text.h', 'names', 'ntpx', h['nt'], r'^\{(\d+),(\d+),(ntpx\d+),')):
+        table_ko = ko['T' if prefix == 'ltpx' else 'N']
+        gone = {rows[k][2] for k in table_ko}
+        text = re.sub(pattern, lambda g: '{1,1,%s' % g[3] + ('}' if prefix == 'ltpx' else ',') if g[3] in gone else g[0], h[key], flags=re.M)
+        out[name] = re.sub(r'static const unsigned char (%s\d+)\[\]=\{[^}]*\};' % prefix,
+                           lambda g: 'static const unsigned char %s[]={0,0,0,0};' % g[1] if g[1] in gone else g[0], text)
+    return out
 
 
 # ---- build: render a translation ---------------------------------------------------------------------------------
@@ -433,7 +474,7 @@ def main() -> None:
     b.add_argument('-o', '--out', type=Path, required=True)
     e = sub.add_parser('export')
     e.add_argument('-o', '--out', type=Path, required=True)
-    e.add_argument('--code', default='kr', help='code to store (en/ko are reserved for the built-in languages)')
+    e.add_argument('--code', default='ko', help='code to store (default ko: the official Korean pack)')
     sub.add_parser('keys')
     i = sub.add_parser('info')
     i.add_argument('pack', type=Path)

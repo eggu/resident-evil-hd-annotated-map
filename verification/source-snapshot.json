@@ -2,7 +2,7 @@
   "game_exe_sha256": "39b840663e4b1a6835c60cbd176e4ee6c21b9197fc2c2dd733f2a7c36a0b429a",
   "copied_files": {
     "src/re1_mapnames.c": {
-      "sha256": "ecd6e95af877ee1a06894a30231a3fa64593160a697dec74de98308e4fd5dbbd"
+      "sha256": "33973c770c0152659d739f7f6ef480e2e093420a39ba8ab9f775ce4050ae6bd8"
     },
     "src/labels.h": {
       "sha256": "736053ee8c5e69940b5791473d14072cfc70cb12bf24510e2974fb7bae222df6"

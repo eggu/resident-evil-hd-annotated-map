@@ -4,7 +4,7 @@ English | [한국어](README.ko.md)
 
 <p align="center"><img src="docs/logo.png" alt="RE1 HD Annotated Map - Survivor's Notes" width="320"></p>
 
-An ASI mod that shows room names, locked doors and keys, items, documents and maps, puzzles, events, typewriters and item boxes, and enemies on the map of Resident Evil / Biohazard HD REMASTER on Steam or GOG. English and Korean are supported. It is not for the 1996 original; use [RE1 Annotated Map](https://github.com/eggu/resident-evil-annotated-map) for that.
+An ASI mod that shows room names, locked doors and keys, items, documents and maps, puzzles, events, typewriters and item boxes, and enemies on the map of Resident Evil / Biohazard HD REMASTER on Steam or GOG. English is built in; Korean and other languages are language packs. It is not for the 1996 original; use [RE1 Annotated Map](https://github.com/eggu/resident-evil-annotated-map) for that.
 
 - It draws on the game's own map screen. Items you picked up and puzzles you finished disappear from the map.
 - Show visited rooms only, rooms revealed by a map, or all rooms.
@@ -36,6 +36,8 @@ The first run uses English, visited rooms and room names only. Turn on the rest 
    - If you already have a `dinput8.dll`, for example from Fusion Fix, skip it and copy `scripts/` only.
 3. Launch the game and open the map.
 
+Korean: also download `RE1-HD-Annotated-Map-Korean-<version>.zip`, copy `scripts/RE1HD.AnnotatedMap.ko.lang` into `scripts/` and set `Language=ko` in `scripts/RE1HD.AnnotatedMap.ini`. Since 1.1.0 Korean is no longer built into the mod; without the pack the map shows English.
+
 When upgrading, skip `scripts/RE1HD.AnnotatedMap.ini` or back it up and restore it.
 
 To uninstall, delete the files in `scripts/` that start with `RE1HD.AnnotatedMap`. If you have no other ASI mods, delete `dinput8.dll` too. The EXE and saves are not modified. On an unsupported executable nothing is patched and only a log is written.
@@ -56,7 +58,7 @@ The keys work on the map screen only, and the legend shows the current state.
 | 7 | Common items |
 | 8 | Enemies and Crimson Heads (hold while enemies are on: time left until revival on/off) |
 | 9 | Visited rooms → revealed rooms → all rooms |
-| \ (₩) | Korean / English (with a language pack: English / pack) |
+| \ (₩) | English / language pack (Korean or another installed pack) |
 | - · + (numpad too) | Name size in 10% steps (50–150%) |
 | [ · ] | Name opacity in 10% steps (10–100%) |
 | Shift + - · + | Icon size in 10% steps (50–200%) |

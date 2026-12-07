@@ -100,8 +100,8 @@ int main(void) {
     nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "th") && !strcmp(saved("Pack"), "th"));
     ini("Language", "en", "Pack", "th"); assert(english && !lang_keep[0] && !strcmp(pack_want, "th"));
     nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "en") && !strcmp(saved("Pack"), "th"));
-    ini("Language", "ko", "Pack", "th"); assert(!english && !lang_keep[0]);
-    nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "ko") && !strcmp(saved("Pack"), "th"));
+    ini("Language", "ko", "Pack", "th"); assert(english && !strcmp(lang_keep, "ko") && !strcmp(pack_want, "ko"));   /* 1.0.x Korean = the ko pack */
+    nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "ko") && !strcmp(saved("Pack"), "ko"));    /* kept while the pack is missing */
     ini("Language", "EN", 0, 0); assert(english && !lang_keep[0] && !pack_want[0]);
     nwritten = 0; save_settings(); assert(!strcmp(saved("Language"), "en") && !saved("Pack"));
     pack_count = 3; strcpy(pack_code, "th"); pack_on = 1;

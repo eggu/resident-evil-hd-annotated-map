@@ -2,8 +2,10 @@
 
 ## 1.1.0
 
+- Korean is a separate language pack (`RE1-HD-Annotated-Map-Korean-1.1.0.zip`, `Language=ko`); the mod no longer has it built in. Without the pack the map shows English.
 - Language packs: a map language can be added as a separate file (`scripts/RE1HD.AnnotatedMap.<code>.lang`, chosen with `Language=<code>`). The `\` key switches between English and the pack; texts a pack does not cover stay in English. Guide for translators: `docs/LANGUAGE_PACKS.md`.
 
+- 한국어가 별도 언어팩(`RE1-HD-Annotated-Map-Korean-1.1.0.zip`, `Language=ko`)으로 분리되었습니다. 언어팩이 없으면 지도는 영어로 표시됩니다.
 - 언어팩: 지도 언어를 별도 파일(`scripts/RE1HD.AnnotatedMap.<code>.lang`, `Language=<code>`로 선택)로 추가할 수 있습니다. `\` 키는 영어와 언어팩을 전환하며, 언어팩에 없는 문구는 영어로 나옵니다. 번역자용 안내: `docs/LANGUAGE_PACKS.md`.
 
 ## 1.0.5

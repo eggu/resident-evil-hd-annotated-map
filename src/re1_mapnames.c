@@ -139,10 +139,11 @@ static const int toggle_kind[GROUPS] = {0, 1, 4, 5, 2, 6, 7}; /* HiddenKinds bit
 #define EVENT_KIND 6    /* HiddenKinds bit 64: events; kind 6 of a mark (labels use kind 6 for legend rows only, which are never drawn as marks) */
 #define ITEM_ICON_PX 36 /* ordinary item icon size at 1440p (sprites are 32px); user: 90% of 40 */
 static volatile LONG hidden;       /* bit per kind */
-static volatile LONG english = 1;  /* default English */
+static volatile LONG english = 1;  /* always 1 since 1.1.0: Korean is the ko language pack (the build blanks the headers' Korean rasters) */
 static volatile LONG pack_on;      /* a language pack is loaded and chosen: shown instead of English (backslash: English <-> pack) */
 static U32 pack_count;             /* entries of the loaded pack, 0 = none (langpack.h) */
 static char pack_code[9];
+static int pack_korean;            /* the loaded pack is ko: the Crimson Head minutes use the Korean unit */
 static char lang_keep[9];          /* INI Language is a pack code: start with the pack shown; kept in the INI if the pack does not load */
 static char pack_want[9];          /* pack to load: the Language code, else INI Pack (the last pack, also while English is shown) */
 static volatile LONG all_off;      /* key 0: hide every marker, keep the legend */
@@ -180,7 +181,7 @@ static void save_settings(void) {
     PUT_INT("Legend", legend_open != 0);
     PUT_INT("Visibility", visibility);
     PUT_INT("HiddenKinds", hidden);
-    PUT_STR("Language", pack_count ? (pack_on ? pack_code : "en") : !english ? "ko" : lang_keep[0] ? lang_keep : "en");
+    PUT_STR("Language", pack_count ? (pack_on ? pack_code : "en") : lang_keep[0] ? lang_keep : "en");
     if (pack_count || pack_want[0]) PUT_STR("Pack", pack_count ? pack_code : pack_want);
     PUT_STR("Enabled", all_off ? "0" : "1");
     PUT_STR("CrimsonTime", crimson_time ? "1" : "0");
@@ -221,9 +222,8 @@ static int load_settings(void) {
      * bits are kinds, not key numbers, so the new numbering needs no change of the saved toggles. */
     if (version < 4) hidden |= 1 << EVENT_KIND;
     GetPrivateProfileStringA("AnnotatedMap", "Language", "en", v, sizeof v, ini_path);
-    english = lstrcmpiA(v, "ko") != 0;
-    lang_keep[0] = 0;
-    if (english && lstrcmpiA(v, "en")) lstrcpynA(lang_keep, v, sizeof lang_keep); /* a pack's code: load_language_pack */
+    lang_keep[0] = 0; /* Language=ko (1.0.x built-in Korean) is now the ko pack's code like any other */
+    if (lstrcmpiA(v, "en")) lstrcpynA(lang_keep, v, sizeof lang_keep); /* a pack's code: load_language_pack */
     GetPrivateProfileStringA("AnnotatedMap", "Pack", "", v, sizeof v, ini_path);
     lstrcpynA(pack_want, lang_keep[0] ? lang_keep : v, sizeof pack_want);
     all_off = !GetPrivateProfileIntA("AnnotatedMap", "Enabled", 1, ini_path);
@@ -491,7 +491,7 @@ static void load_language_pack(void) {
         "bad entry count", "bad entry", "entries out of order", "extra bytes at the end", "bad language code"};
     char path[MAX_PATH + 16], line[MAX_PATH + 128], code[9];
     int n = lstrlenA(ini_path);
-    if (!pack_want[0] || !english || n < 4 || n + 12 >= (int)sizeof path) return; /* Language=ko: built-in Korean, no pack */
+    if (!pack_want[0] || n < 4 || n + 12 >= (int)sizeof path) return;
     for (const char *c = pack_want; *c; c++)
         if (!((*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') || *c == '_' || *c == '-')) {
             log_line("language pack: Language must be en, ko or a pack code (a-z, 0-9, _ or -); English shown\r\n");
@@ -520,6 +520,7 @@ static void load_language_pack(void) {
     }
     pack_count = (U32)r;
     lstrcpyA(pack_code, code);
+    pack_korean = !lstrcmpiA(code, "ko");
     U32 covered = apply_pack(), texts = 0;
     for (U32 i = 0; i < LABEL_COUNT; i++) texts += label_key[i] != 0;
     for (U32 k = 0; k < LT_COUNT; k++) texts += lt_key[k] != 0;
@@ -908,7 +909,7 @@ static void build_crimson(BYTE *mgr, U32 area, U32 floor, float ox, float oy, fl
         if (minutes > 999) minutes = 999;
         do d[n++] = minutes % 10; while ((minutes /= 10) && n < 3);
         while (n--) pen = crimson_glyph(&crimson_digit[d[n]], idle, pen, ty, s);
-        pen = crimson_glyph(&crimson_unit[english != 0], idle, pen, ty, s);
+        pen = crimson_glyph(&crimson_unit[!(shown_pack && pack_korean)], idle, pen, ty, s); /* minutes: '분' in the ko pack, else 'm' */
         reserve(x, y, pen - x, is);
     }
 }
@@ -1370,7 +1371,7 @@ static void poll_keys(void) {
         int key = keys[i];
         if (!key_rest_step(&rest[i], (GetAsyncKeyState(key) & 0x8000) != 0, GetTickCount())) continue;
         if (i < GROUPS) InterlockedXor(&hidden, 1 << toggle_kind[i]);
-        else if (key == VK_OEM_5) { lang_keep[0] = 0; if (pack_count) InterlockedXor(&pack_on, 1); else InterlockedXor(&english, 1); }
+        else if (key == VK_OEM_5) { if (pack_count) InterlockedXor(&pack_on, 1); } /* English <-> the pack; nothing without one */
         else if (key == '9') visibility = (visibility + 1) % 3;
         else if (key == '0') InterlockedXor(&all_off, 1);
         else if (key == 'H') item_names = item_names == 1 ? 2 : item_names == 2 ? 0 : 1; /* all -> no common -> hidden -> all */
