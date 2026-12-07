@@ -395,7 +395,35 @@ def render_room_names(todo: list[Slot], h: dict, rl, lay) -> dict[int, Entry]:
         if s:
             im, ax, ay = lay.raster(n)
             out[s.key] = image_entry(s.key, im, (n['anchor'][0], n['anchor'][1], ax, ay))
+    left = [s for s in todo if s.key not in out]
+    english = pixel_arrays(text, 'px') if left else {}
+    for s in left:
+        out[s.key] = fixed_room_name(s, h, english, rl, lay)
     return out
+
+
+def fixed_room_name(s: Slot, h: dict, english: dict[str, bytes], rl, lay) -> Entry:
+    """A row the layout never places (kerosene tanks, flag 900+, and lift rooms without a map shape): the translation goes
+    where the English text sits relative to the anchor, and the English leader line, if any, is kept."""
+    from PIL import Image
+    f = row_fields(h['rows'][s.index])
+    w, hh = int(f[12]), int(f[13])
+    old = Image.frombytes('RGBA', (w, hh), english[f[14]])
+    _fill, (tx, ty), leader = rl.old_style(old)
+    ax, ay = float(f[17].rstrip('f')), float(f[18].rstrip('f'))
+    lines = s.translation.split('\n')
+    bw, bh = lay.box_size(lines, lay.SIZE[2])
+    text, cx, cy = lay.raster({'lang_id': 2, 'box': (0, 0, bw, bh), 'leader': None, 'lines': lines, 'anchor': (bw / 2, bh / 2)})
+    # both layers in anchor-relative raster px, then one canvas around them
+    tl = (tx - ax - cx, ty - ay - cy)
+    lb = leader.getbbox() or (ax, ay, ax, ay)
+    left, top = min(tl[0], lb[0] - ax), min(tl[1], lb[1] - ay)
+    right, bottom = max(tl[0] + text.width, lb[2] - ax), max(tl[1] + text.height, lb[3] - ay)
+    left, top = math.floor(left), math.floor(top)
+    im = Image.new('RGBA', (math.ceil(right) - left, math.ceil(bottom) - top))
+    im.alpha_composite(leader, (round(-ax - left), round(-ay - top)))
+    im.alpha_composite(text, (round(tl[0] - left), round(tl[1] - top)))
+    return image_entry(s.key, im, (float(f[8].rstrip('f')), float(f[9].rstrip('f')), -left, -top))
 
 
 @dataclass(frozen=True)

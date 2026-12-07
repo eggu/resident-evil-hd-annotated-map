@@ -58,16 +58,25 @@ assert len(opacity) == 20 and len({built[x.key].w for x in opacity}) > 1  # 'Shi
 
 # 4b. English as its own translation reproduces the built-in English: every size class, legend prefix, room layout and
 # line band goes through the same path a translation does. Exceptions, both harmless: rows whose comment is '◆ Name'
-# (the built-in raster keeps the space after the mark; a pack name is trimmed) and lift rooms that have no map shape.
+# (the built-in raster keeps the space after the mark; a pack name is trimmed). Rows the room layout never places
+# (kerosene tanks, flag 900+, and lift rooms without a map shape) still get their translation at the English anchor.
 english = {}
 for x in slots:
     english.setdefault(x.phrase, x.phrase if x.style == 'room' or x.style.startswith('legend') or x.table == 'N' else x.text.replace(' / ', '\n'))
+english['Elevator to Main Laboratory'] = 'Elevator to\nMain Laboratory'  # no map shape to wrap against: the break as built in
 rebuilt = lp.build(english, font, ROOT / 'fonts/Pretendard-Bold.otf', 1.0)
 builtin = lp.export_builtin(korean=False)
 spaced = {x.key for x in slots if x.table == 'L' and re.match(r'^[★◆◇□] ', lp.comment(h['rows'][x.index]))}
-unplaced = set(builtin) - set(rebuilt)
-assert all(x.style == 'room' for x in slots if x.key in unplaced) and len(unplaced) == 8
-differ = {k for k in rebuilt if rebuilt[k] != builtin[k]}
+assert set(rebuilt) == set(builtin), sorted(x.text for x in slots if x.key in set(builtin) - set(rebuilt))
+# The unplaced rows' built-in rasters are older drawings, so they match by place and size, not pixels.
+fixed = {x.key for x in slots if x.style == 'room' and (int(lp.row_fields(h['rows'][x.index])[5]) >= 900 or 'Elevator' in x.text and
+                                                        x.text not in ('Elevator Corridor', 'Elevator Entry'))}
+assert len(fixed) == 8
+for k in fixed:
+    a, b = rebuilt[k], builtin[k]
+    assert a.geometry[:2] == b.geometry[:2] and abs(a.w - b.w) <= 6 and abs(a.h - b.h) <= 8, (a.w, a.h, b.w, b.h)
+    assert abs((a.w / 2 - a.geometry[2]) - (b.w / 2 - b.geometry[2])) <= 3  # the text centre keeps its side of the anchor
+differ = {k for k in rebuilt if rebuilt[k] != builtin[k]} - fixed
 assert differ <= spaced, sorted(x.text for x in slots if x.key in differ - spaced)
 
 # 6. The ASI is built without Korean (build.py): every Korean image is one blank pixel, every row still matches its
