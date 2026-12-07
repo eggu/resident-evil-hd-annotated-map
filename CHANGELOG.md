@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.1.0
+
+- Language packs: a map language can be added as a separate file (`scripts/RE1HD.AnnotatedMap.<code>.lang`, chosen with `Language=<code>`). The `\` key switches between English and the pack; texts a pack does not cover stay in English. Guide for translators: `docs/LANGUAGE_PACKS.md`.
+
+- 언어팩: 지도 언어를 별도 파일(`scripts/RE1HD.AnnotatedMap.<code>.lang`, `Language=<code>`로 선택)로 추가할 수 있습니다. `\` 키는 영어와 언어팩을 전환하며, 언어팩에 없는 문구는 영어로 나옵니다. 번역자용 안내: `docs/LANGUAGE_PACKS.md`.
+
+## 1.0.5
+
+- Fuel tanks are listed under Common Items (7), and their names appear when H shows all item names. The remaining refill count is still shown.
+- Enemy markers recognise visits to combined map sections, including the east-wing Winding Corridor and Bathroom.
+
+- 연료통을 일반 아이템(7)으로 분류하고, H로 모든 아이템 이름을 켜면 이름을 표시합니다. 남은 보충 횟수는 그대로 표시합니다.
+- 적 표시가 합쳐진 지도 구역(동관 굽은 복도·욕실 등)의 방문을 인식합니다.
+
+## 1.0.4
+
+- Fewer repeated memory checks while drawing the map and detecting the renderer, to reduce frame drops on Windows.
+
+- 지도를 그리고 렌더러를 찾을 때 반복 메모리 조회를 줄여 Windows의 프레임 저하를 줄였습니다.
+
 ## 1.0.3
 
 - Supports the earlier bhd.exe build that many players roll back to (the version before the 2026 Steam update), as well as the current one. On it the map previously showed nothing ("bhd.exe layout mismatch" in the log).
