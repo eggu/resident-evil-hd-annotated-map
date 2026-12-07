@@ -251,16 +251,26 @@ static void draw_trace(U32 code, U32 a, U32 b, U32 c, U32 d) {
     wsprintfA(line, "draw[%u] %u %u %u %u\r\n", code, a, b, c, d);
     log_line(line);
 }
-static int readable(const void *p, U32 n) {
+static UINT_PTR image_end;
+static int queried_readable(const void *p, U32 n) {
     MEMORY_BASIC_INFORMATION m;
     UINT_PTR at = (UINT_PTR)p, end = at + n;
     if (at < 65536 || end < at) return 0;
     while (at < end) {
         if (!VirtualQuery((void *)at, &m, sizeof m) || m.State != MEM_COMMIT ||
             (m.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return 0;
-        at = (UINT_PTR)m.BaseAddress + m.RegionSize;
+        UINT_PTR next = (UINT_PTR)m.BaseAddress + m.RegionSize;
+        if (next <= at) return 0;
+        at = next;
     }
     return 1;
+}
+static int readable(const void *p, U32 n) {
+    UINT_PTR at = (UINT_PTR)p, end = at + n;
+    if (at < 65536 || end < at) return 0;
+    /* The Steam stub can guard image pages until unpacking is complete. */
+    if (!image_end || (at < image_end && end > (UINT_PTR)exe)) return queried_readable(p, n);
+    return !IsBadReadPtr(p, n);
 }
 static U32 u32(const void *p) { return *(const U32 *)p; }
 static void *method(void *p, int i) { return (*(void ***)p)[i]; }
@@ -695,7 +705,7 @@ static void build_enemies(const U32 *b1, const U32 *b2, const U32 *b5, const U32
     for (int i = 0; i < enemy_n; i++) {
         const EnemyRec *e = &enemy_recs[i];
         U32 icon = enemy_icon_of_em[e->em];
-        if (icon == 255 || enemy_stale(e) || enemy_wasp_gone(e, bit(b1, WASP_NEST_FLAG)) || enemy_tyrant_gone(e, bit(b1, BARRY_WOKEN_FLAG)) || enemy_room_cleared(e->room, bit(b1, LAB_CLEARED_FLAG)) || !enemy_shown(e, chr, diff, now, bit(b5, (U32)e->room), e->gid && bitn(b2, e->gid, 1024))) continue;
+        if (icon == 255 || enemy_stale(e) || enemy_wasp_gone(e, bit(b1, WASP_NEST_FLAG)) || enemy_tyrant_gone(e, bit(b1, BARRY_WOKEN_FLAG)) || enemy_room_cleared(e->room, bit(b1, LAB_CLEARED_FLAG)) || !enemy_shown(e, chr, diff, now, section_visited(b5, (U32)e->room), e->gid && bitn(b2, e->gid, 1024))) continue;
         const int *r = (const int *)(exe + EXE_ROOMS + 96 * e->room);
         if ((U32)r[6] != area || (U32)r[7] != floor) continue;
         float px, py;
@@ -720,7 +730,7 @@ static void build_enemies(const U32 *b1, const U32 *b2, const U32 *b5, const U32
         U32 icon = enemy_icon_of_em[e->em];
         const int *r = (const int *)(exe + EXE_ROOMS + 96 * e->room);
         if (icon == 255 || bit(b1, e->flag) || (U32)r[6] != area || (U32)r[7] != floor) continue;
-        if (!(visibility == 2 || bit(b5, e->room) || (visibility == 1 && bit(b7, e->room)))) continue;
+        if (!(visibility == 2 || section_visited(b5, e->room) || (visibility == 1 && bit(b7, e->room)))) continue;
         float px, py;
         project_pickup(e->room, e->wx, e->wz, &px, &py);
         float cx = ((int)(ZX(px) + ox)) * sx, cy = ((int)(ZY(py) + oy)) * sy, bottom;
@@ -794,6 +804,9 @@ static void build_crimson(BYTE *mgr, U32 area, U32 floor, float ox, float oy, fl
 }
 
 static void build_kerosene(U32 i, float cx, float cy, float tk, U32 W, U32 H);
+static int is_kerosene(const Label *l) {
+    return l->kind == 0 && l->flag >= KEROSENE_FLAG && l->flag < KEROSENE_FLAG + 5;
+}
 static void build_legend(const U32 *b1, float k, U32 W, U32 H);
 /* Everything drawn on the map, as vertices. Game state is frozen while the map is open, so this runs
  * only when the view changes (opening, floor/area, scroll, settings, confirm hold), not every frame. */
@@ -916,7 +929,9 @@ static void build(BYTE *mgr, U32 area, U32 floor, float ox, float oy, U32 W, U32
             synth_store[i - LABEL_COUNT].icon = syn_icon((int)(i - LABEL_COUNT), b1, synth_marks[i - LABEL_COUNT].kind == SYN_EVENT_KIND ? EVENT_ICON : i - LABEL_COUNT >= SYN_DOC_ORGCHEM ? DOC_ICON : PUZZLE_ICON);
         }
         if (l->area != area || l->floor != floor || (l->lang && l->lang != (english ? 2u : 1u))) continue;
-        if (all_off || hidden >> (l->kind == 3 ? 2 : l->kind) & 1) continue;
+        int tank = is_kerosene(l);
+        if (all_off || hidden >> (tank ? 7 : l->kind == 3 ? 2 : l->kind) & 1) continue;
+        if (tank && !readable(inv, 0x50b4)) continue;
         int source_room = l->room2 >= 0 ? l->room2 : l->room;
         if (!placed_item_available(l->kind,l->flag,source_room,cbit==0x20,(const U32 *)(mgr+0x1fc),b1,b3)) continue;
         if (name_replaced(l,b5,b7,visibility)) continue;
@@ -938,10 +953,6 @@ static void build(BYTE *mgr, U32 area, U32 floor, float ox, float oy, U32 W, U32
         int shown = l->kind == 3 || visibility == 2 || explored(b5, l) || (visibility == 1 && explored(b7, l));
         if (l->kind == 1 && bit(b4, l->flag)) shown = 0;
         if (!shown) continue;
-        if (l->kind == 0 && l->flag >= KEROSENE_FLAG && l->flag < KEROSENE_FLAG + 5) {
-            build_kerosene(l->flag - KEROSENE_FLAG, ((int)(ZX(l->x) + ox)) * sx, ((int)(ZY(l->y) + oy)) * sy, tk, W, H);
-            continue;
-        }
         float w = l->w * tk, h = l->h * tk;
         int name_img = i >= LABEL_COUNT ? item_name_by_id(syn_name_id((int)(i - LABEL_COUNT)), english ? 2 : 1)
                                         : l->kind == 7 ? item_name_image(i, english ? 2 : 1) : -1;
@@ -973,14 +984,14 @@ static void build(BYTE *mgr, U32 area, U32 floor, float ox, float oy, U32 W, U32
             else if (!(bit(b5, l->room2) && !bit(b5, l->room))) { px = l->x2; py = l->y2; }
         }
         float cx = ((int)(ZX(px) + ox)) * sx, cy = ((int)(ZY(py) + oy)) * sy; /* marker point */
-        if (l->icon || l->kind == 7) {
+        if (tank || l->icon || l->kind == 7) {
             Box b = {cx - is / 2, cy - is / 2, cx + is / 2, cy + is / 2};
             if (b.l < 0 || b.t < 0 || b.r > W || b.b > H || boxes_hit(b, occ[0].box) || boxes_hit(b, occ[1].box)) continue;
-            int cat = l->kind == 1 ? CAT_LOCK : l->kind == 4 ? CAT_KEY : l->kind == 5 ? CAT_FILE : l->kind == 7 ? CAT_ITEM : l->kind == EVENT_KIND ? CAT_EVENT : CAT_PUZZLE, dup = 0;
+            int cat = tank || l->kind == 7 ? CAT_ITEM : l->kind == 1 ? CAT_LOCK : l->kind == 4 ? CAT_KEY : l->kind == 5 ? CAT_FILE : l->kind == EVENT_KIND ? CAT_EVENT : CAT_PUZZLE, dup = 0;
             /* the same name at the same spot is one pickup listed twice; each row still decided for itself above */
             for (U32 j = 0; j < nmarks && !dup; j++) {
                 const Label *o = mark_label(marks[j].label);
-                dup = o->kind == l->kind && o->icon == l->icon && o->w == l->w && o->h == l->h &&
+                dup = o->kind == l->kind && (!tank || o->flag == l->flag) && o->icon == l->icon && o->w == l->w && o->h == l->h &&
                       marks[j].mark.l - b.l < 4 && b.l - marks[j].mark.l < 4 && marks[j].mark.t - b.t < 4 && b.t - marks[j].mark.t < 4;
             }
             if (dup || nmarks >= sizeof marks / sizeof *marks) continue;
@@ -1008,7 +1019,11 @@ static void build(BYTE *mgr, U32 area, U32 floor, float ox, float oy, U32 W, U32
             const Label *l = mark_label(m->label);
             if (m->state == MARK_DROP || top_tier(m->cat) != pass) continue;
             emit_color = icon_alpha;
-            emit(l->kind == 7 ? m->label : ICON_FIRST + l->icon - 1, m->mark.l, m->mark.t, is, is, 0, 0, 1, 1);
+            if (is_kerosene(l)) {
+                build_kerosene(l->flag - KEROSENE_FLAG, (m->mark.l + m->mark.r) / 2, (m->mark.t + m->mark.b) / 2, tk, W, H);
+            } else {
+                emit(l->kind == 7 ? m->label : ICON_FIRST + l->icon - 1, m->mark.l, m->mark.t, is, is, 0, 0, 1, 1);
+            }
             if (m->state != MARK_NAMED) continue;
             emit_color = name_alpha | cat_color[cat_color_of(m->cat)];
             emit_name(m->label >= LABEL_COUNT ? item_name_by_id(syn_name_id((int)(m->label - LABEL_COUNT)), english ? 2 : 1) : l->kind == 7 ? item_name_image(m->label, english ? 2 : 1) : m->label, m->name.l, m->name.t, m->name.r - m->name.l, m->name.b - m->name.t, name_align(m->slot));
@@ -1123,7 +1138,6 @@ static void build_kerosene(U32 i, float cx, float cy, float tk, U32 W, U32 H) {
     emit_color = icon_alpha; /* icon and count follow the icon opacity, not the name opacity */
     emit(LABEL_COUNT, x, y, iw, s, (float)fuel_icon.x / CRIMSON_ATLAS_W, (float)fuel_icon.y / CRIMSON_ATLAS_H,
          (float)(fuel_icon.x + fuel_icon.w) / CRIMSON_ATLAS_W, (float)(fuel_icon.y + fuel_icon.h) / CRIMSON_ATLAS_H);
-    reserve(x, y, iw, s);
     int row = left ? 2 : 1;
     float tw = 0;
     do tw += crimson_digit[d[n++] = left % 10].adv; while ((left /= 10) && n < 2);
@@ -1424,12 +1438,23 @@ static int in_image(const void *p, void **base) {
 /* A COM object whose 119-entry vtable points mostly into one non-game image: IDirect3DDevice9 layout.
  * Other overlays/mods may repoint a few slots (or keep the vtable on the heap), so only most entries must agree. */
 static int is_device(void *p) {
-    void **vt, *base = 0, *b2;
+    void **vt;
+    MEMORY_BASIC_INFORMATION region;
     int same = 0;
     if (!readable(p, 4) || !readable(vt = *(void ***)p, 119 * 4)) return 0;
-    if (!in_image(vt[0], &base) || base == exe) return 0;
-    for (int i = 0; i < 119; i++)
-        if (in_image(vt[i], &b2) && b2 == base) same++;
+    if (!VirtualQuery(vt[0], &region, sizeof region) || region.Type != MEM_IMAGE ||
+        !region.AllocationBase || region.AllocationBase == exe) return 0;
+    void *base = region.AllocationBase;
+    for (int i = 0; i < 119; i++) {
+        UINT_PTR address = (UINT_PTR)vt[i], begin = (UINT_PTR)region.BaseAddress;
+        /* Reuse one region only within this vtable scan. */
+        if (address < begin || address - begin >= region.RegionSize) {
+            MEMORY_BASIC_INFORMATION next;
+            if (!VirtualQuery(vt[i], &next, sizeof next)) continue;
+            region = next;
+        }
+        if (region.Type == MEM_IMAGE && region.AllocationBase == base) same++;
+    }
     return same >= 100; /* ponytail: majority vote, real devices score 119 */
 }
 /* the device the game itself presents with: [[0xd5a048]+0x98] (0x7c1816, 0x9de294, 0xa702d8) */
@@ -1486,6 +1511,7 @@ static int pick_build(void) {
     for (U32 i = 0; i < nt->FileHeader.NumberOfSections; i++)
         if (!memcmp(sec[i].Name, ".text", 6)) { text_lo = (U32)(uintptr_t)exe + sec[i].VirtualAddress; text_hi = text_lo + sec[i].Misc.VirtualSize; }
     wsprintfA(line, "bhd.exe build %s (%08x, image %x), .text %x-%x\r\n", ad->name, stamp, image, text_lo, text_hi); log_line(line);
+    image_end = (UINT_PTR)exe + image;
     if (!text_hi) { log_line("bhd.exe has no .text section; no patch applied\r\n"); return 0; }
     return 1;
 }
@@ -1596,11 +1622,11 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, void *reserved) {
         if (migrate) { save_settings(); log_line("settings: INI rewritten once with Version 4\r\n"); }
         exe = (BYTE *)GetModuleHandleA(0);
         if (exe != (BYTE *)0x400000) {
-            log_line("RE1HD.AnnotatedMap 1.0.3: unsupported bhd.exe; no patch applied\r\n");
+            log_line("RE1HD.AnnotatedMap 1.0.5: unsupported bhd.exe; no patch applied\r\n");
             return TRUE;
         }
         if (!pick_build()) return TRUE;
-        log_line("RE1HD.AnnotatedMap 1.0.3 loaded\r\n");
+        log_line("RE1HD.AnnotatedMap 1.0.5 loaded\r\n");
         CloseHandle(CreateThread(0, 0, install, 0, 0, 0));
     }
     return TRUE;

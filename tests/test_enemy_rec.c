@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "enemy_rec.h"
+#include "section_rules.h"
 int main(void) {
     EnemyRec z = {10, 2, 20, 77, 1, 2, 100.f, -50.f, 1000.f};
     assert(enemy_shown(&z, 1, 2, 1500.f, 1, 0));            /* alive, visited, same mode */
@@ -11,6 +12,22 @@ int main(void) {
     assert(!enemy_shown(&z, 1, 4, 1500.f, 1, 0));           /* other difficulty */
     assert(!enemy_shown(&z, 1, 2, 900.f, 1, 0));            /* older save: record is from the future */
     assert(enemy_diff_class(0) == 1 && enemy_diff_class(3) == 1 && enemy_diff_class(1) == 2 && enemy_diff_class(2) == 4);
+    /* r109's two Hunters keep source room 9 when the map switches to r123 (35). */
+    unsigned visited[8] = {0, 1u << (35 - 32)};
+    EnemyRec hunters[] = {{9, 21, 15, 0, 0, 2, 455.42f, -13.28f, 100.f},
+                          {9, 22, 15, 0, 0, 2, -73.13f, -135.97f, 100.f}};
+    for (unsigned i = 0; i < sizeof hunters / sizeof *hunters; i++) {
+        const EnemyRec *h = &hunters[i];
+        int seen = section_visited(visited, h->room);
+        assert(enemy_shown(h, 0, 2, 101.f, seen, 0));
+        assert(!enemy_shown(h, 0, 2, 101.f, seen, 1));
+    }
+    assert(section_visited(visited, 19) && !section_visited(visited, 10));
+    visited[0] = 1u << 9;
+    visited[1] = 0;
+    assert(section_visited(visited, 9) && !section_visited(visited, 35));
+    visited[0] = 0;
+    assert(!section_visited(visited, 9));
     enemy_enter_reset();
     assert(!enemy_stale(&z));                                 /* entry not seen: unchanged behaviour */
     enemy_enter(10, 900.f); assert(!enemy_stale(&z));         /* entered before the spawn: still there */

@@ -19,3 +19,15 @@ static const unsigned section_replacements[][2] = {
     {110,128},
     {117,127},
 };
+
+/* Spawns keep their source room ID when the map switches to a replacement section. */
+static int section_visited(const unsigned *visited, unsigned room) {
+    if (room >= 256) return 0;
+    if ((visited[room >> 5] >> (room & 31)) & 1) return 1;
+    for (unsigned i = 0; i < sizeof section_replacements / sizeof *section_replacements; i++) {
+        const unsigned *pair = section_replacements[i];
+        unsigned section = pair[1];
+        if (pair[0] == room && ((visited[section >> 5] >> (section & 31)) & 1)) return 1;
+    }
+    return 0;
+}

@@ -2,7 +2,7 @@
   "game_exe_sha256": "39b840663e4b1a6835c60cbd176e4ee6c21b9197fc2c2dd733f2a7c36a0b429a",
   "copied_files": {
     "src/re1_mapnames.c": {
-      "sha256": "9b4dcacc26a8eaeed279c3b480a004513f397f9a60fbae656790dab58f311b52"
+      "sha256": "e3277817c49f5cdd5162877a44772f94005e3c0f7be489c338abdc5c01f42d41"
     },
     "src/labels.h": {
       "sha256": "736053ee8c5e69940b5791473d14072cfc70cb12bf24510e2974fb7bae222df6"
@@ -23,7 +23,7 @@
       "sha256": "4c1b0a8f34a418650f2b59bd3d794306bf20a2c944318eed5c66d93bc9bec75a"
     },
     "src/section_rules.h": {
-      "sha256": "8da938d445ed6083f2d588060d4b3346395bbcf57cda9af80c12479318b3916c"
+      "sha256": "03fae0526a820db22d9755f9e88b58c421b66d372b8d44bee5a2c97a81f3fdda"
     },
     "src/enemy_rec.h": {
       "sha256": "6872f6041f956ff446961a5f96c079a655d3265e020cfe7c09d4d89cc3feac96"

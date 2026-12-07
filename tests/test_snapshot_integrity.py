@@ -41,6 +41,11 @@ assert m['kerosene_rooms']==['102','114','118','403','503']
 assert any(r[0]==7 and r[5]==463 and r[2]==11 for r in rows)
 c_src=(ROOT/'src/re1_mapnames.c').read_text()
 assert 'RE1HD.AnnotatedMap ' + (ROOT/'VERSION').read_text().strip() + ' loaded' in c_src
+# Keep the tank name raster in the atlas, but route it through the common-item layout and draw the refill count.
+assert 'hidden >> (tank ? 7 :' in c_src and 'tank || l->kind == 7 ? CAT_ITEM' in c_src
+assert 'if (tank || l->icon || l->kind == 7)' in c_src
+draw_marks = c_src.split('nocc = marks_layout(', 1)[1].split('/* RE3-style legend', 1)[0]
+assert draw_marks.index('if (is_kerosene(l))') < draw_marks.index('build_kerosene(') < draw_marks.index('if (m->state != MARK_NAMED)')
 # spawn hook must take the room from the game's own current-room pair, not the lagging ROOMSTATE (v31 log: room 101 read as 0)
 assert 'cum_room(ds, dr)' in c_src and 'u32(inv + 0xe472c)' in c_src and 'enemy spawn mode=' in c_src
 print('PASS: 12 pinned runtime sources, 964 textures, 17 A icons / 216 placements (weapons are key items), five refill tanks')
