@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+- Korean is built in again (`Language=ko` or `\`); the Korean language pack is no longer needed. With a language pack installed, `\` switches English and the pack.
+- Fixes an antivirus false positive (Bitdefender and antivirus programs that use its engine flagged the 1.1.0 mod file).
+
+- 한국어가 다시 내장되었습니다(`Language=ko` 또는 `\`). 한국어 언어팩은 더 이상 필요 없습니다. 언어팩을 설치했으면 `\`는 영어와 언어팩을 전환합니다.
+- 백신 오탐 수정(1.1.0 모드 파일을 Bitdefender와 그 엔진을 쓰는 백신이 잘못 탐지).
+
 ## 1.1.0
 
 - Korean is a separate language pack (`RE1-HD-Annotated-Map-Korean-1.1.0.zip`, `Language=ko`); the mod no longer has it built in. Without the pack the map shows English.

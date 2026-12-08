@@ -65,7 +65,7 @@ int main(void) {
     assert(crimson_time == 1);                              /* enemies off: the long press does nothing */
     hidden = 0;
     assert(visibility == 0); tap('9'); assert(visibility == 1); tap('9'); assert(visibility == 2); tap('9'); assert(visibility == 0);   /* 9 is the scope */
-    english = 1; tap(VK_OEM_5); assert(english == 1 && pack_on == 0);                                                                  /* no pack: backslash changes nothing (Korean is the ko pack since 1.1.0) */
+    english = 1; tap(VK_OEM_5); assert(english == 0 && pack_on == 0); tap(VK_OEM_5); assert(english == 1);                              /* no pack: backslash is English <-> built-in Korean */
     tap('0'); assert(all_off == 1); tap('0'); assert(all_off == 0);
     for (int old = 0; old < 1; old++) { visibility = 0; tap('8'); assert(visibility == 0 && hidden == 256); tap('8'); }               /* 8 no longer changes the scope */
     hidden = 0; english = 1; tap('9'); assert(english == 1);                                                                          /* 9 no longer changes the language */

@@ -79,24 +79,8 @@ for k in fixed:
 differ = {k for k in rebuilt if rebuilt[k] != builtin[k]} - fixed
 assert differ <= spaced, sorted(x.text for x in slots if x.key in differ - spaced)
 
-# 6. The ASI is built without Korean (build.py): every Korean image is one blank pixel, every row still matches its
-# array, English and icons are byte-identical, and the Korean pack holds every Korean image the build dropped.
-blanked = lp.blank_korean(h)
+# 6. Every Korean image belongs to the Korean pack.
 ko_rows = lp.korean_rows(h)
-for name, prefix in (('labels.h', 'px'), ('legend_text.h', 'ltpx'), ('item_name_text.h', 'ntpx')):
-    before = lp.pixel_arrays(h[{'labels.h': 'labels', 'legend_text.h': 'legend', 'item_name_text.h': 'names'}[name]], prefix)
-    after = lp.pixel_arrays(blanked[name], prefix)
-    assert before.keys() == after.keys()
-    changed = {k for k in before if before[k] != after[k]}
-    assert all(after[k] == bytes(4) for k in changed)
-    if name == 'labels.h':
-        rows = [l for l in blanked[name][blanked[name].index('static const Label labels[]={'):].split('\n') if l.startswith('{')]
-        assert len(rows) == len(h['rows'])
-        for i, (old, new) in enumerate(zip(h['rows'], rows)):
-            f, g = lp.row_fields(old), lp.row_fields(new)
-            assert len(after[g[14]]) == int(g[12]) * int(g[13]) * 4
-            assert (old == new) == (i not in ko_rows['L'] or before[f[14]] == bytes(4)), i
-        assert changed == {lp.row_fields(h['rows'][i])[14] for i in ko_rows['L']} - {k for k in before if before[k] == bytes(4)}
 assert {x.korean for x in slots if x.table == 'L'} <= ko_rows['L'] and {x.korean for x in slots if x.table == 'T'} == ko_rows['T']
 assert {x.korean for x in slots if x.table == 'N'} == ko_rows['N']
 

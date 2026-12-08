@@ -139,13 +139,12 @@ static const int toggle_kind[GROUPS] = {0, 1, 4, 5, 2, 6, 7}; /* HiddenKinds bit
 #define EVENT_KIND 6    /* HiddenKinds bit 64: events; kind 6 of a mark (labels use kind 6 for legend rows only, which are never drawn as marks) */
 #define ITEM_ICON_PX 36 /* ordinary item icon size at 1440p (sprites are 32px); user: 90% of 40 */
 static volatile LONG hidden;       /* bit per kind */
-static volatile LONG english = 1;  /* always 1 since 1.1.0: Korean is the ko language pack (the build blanks the headers' Korean rasters) */
+static volatile LONG english = 1;  /* 0 = built-in Korean (Language=ko; backslash: English <-> Korean when no pack is loaded) */
 static volatile LONG pack_on;      /* a language pack is loaded and chosen: shown instead of English (backslash: English <-> pack) */
 static U32 pack_count;             /* entries of the loaded pack, 0 = none (langpack.h) */
 static char pack_code[9];
-static int pack_korean;            /* the loaded pack is ko: the Crimson Head minutes use the Korean unit */
 static char lang_keep[9];          /* INI Language is a pack code: start with the pack shown; kept in the INI if the pack does not load */
-static char pack_want[9];          /* pack to load: the Language code, else INI Pack (the last pack, also while English is shown) */
+static char pack_want[9];          /* pack to load: the Language code, else INI Pack (the last pack, also while English is shown); never ko, which is built in */
 static volatile LONG all_off;      /* key 0: hide every marker, keep the legend */
 static volatile LONG visibility; /* 0 visited, 1 revealed, 2 all */
 static volatile LONG crimson_time; /* show minutes left beside Crimson Heads; hold key 7 */
@@ -181,7 +180,7 @@ static void save_settings(void) {
     PUT_INT("Legend", legend_open != 0);
     PUT_INT("Visibility", visibility);
     PUT_INT("HiddenKinds", hidden);
-    PUT_STR("Language", pack_count ? (pack_on ? pack_code : "en") : lang_keep[0] ? lang_keep : "en");
+    PUT_STR("Language", pack_count ? (pack_on ? pack_code : "en") : lang_keep[0] ? lang_keep : english ? "en" : "ko");
     if (pack_count || pack_want[0]) PUT_STR("Pack", pack_count ? pack_code : pack_want);
     PUT_STR("Enabled", all_off ? "0" : "1");
     PUT_STR("CrimsonTime", crimson_time ? "1" : "0");
@@ -222,10 +221,11 @@ static int load_settings(void) {
      * bits are kinds, not key numbers, so the new numbering needs no change of the saved toggles. */
     if (version < 4) hidden |= 1 << EVENT_KIND;
     GetPrivateProfileStringA("AnnotatedMap", "Language", "en", v, sizeof v, ini_path);
-    lang_keep[0] = 0; /* Language=ko (1.0.x built-in Korean) is now the ko pack's code like any other */
-    if (lstrcmpiA(v, "en")) lstrcpynA(lang_keep, v, sizeof lang_keep); /* a pack's code: load_language_pack */
+    english = lstrcmpiA(v, "ko") != 0; /* Korean is built in again since 1.1.1; a ko pack file (1.1.0) is not read */
+    lang_keep[0] = 0;
+    if (english && lstrcmpiA(v, "en")) lstrcpynA(lang_keep, v, sizeof lang_keep); /* a pack's code: load_language_pack */
     GetPrivateProfileStringA("AnnotatedMap", "Pack", "", v, sizeof v, ini_path);
-    lstrcpynA(pack_want, lang_keep[0] ? lang_keep : v, sizeof pack_want);
+    lstrcpynA(pack_want, !english || !lstrcmpiA(v, "ko") ? "" : lang_keep[0] ? lang_keep : v, sizeof pack_want);
     all_off = !GetPrivateProfileIntA("AnnotatedMap", "Enabled", 1, ini_path);
     crimson_time = GetPrivateProfileIntA("AnnotatedMap", "CrimsonTime", 0, ini_path) != 0;
     GetPrivateProfileStringA("AnnotatedMap", "Modifier", "Shift", v, sizeof v, ini_path);
@@ -384,9 +384,11 @@ static const LpEntry *pack_img[IMAGES];
 static NameLines pack_lines[IMAGES];
 static LONG shown_pack; /* game thread: the pack is what the atlas and lab hold now */
 static const Label *lab = labels; /* every label read goes through this: labels, or pack_labels while the pack is shown */
-static U32 image_w(U32 i) { return i < LABEL_COUNT ? lab[i].w : shown_pack && pack_img[i] ? pack_img[i]->w : i == PANEL_IMAGE ? 4 : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].w : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].w : i >= ICON_FIRST ? icons[i - ICON_FIRST].w : CRIMSON_ATLAS_W; }
-static U32 image_h(U32 i) { return i < LABEL_COUNT ? lab[i].h : shown_pack && pack_img[i] ? pack_img[i]->h : i == PANEL_IMAGE ? 4 : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].h : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].h : i >= ICON_FIRST ? icons[i - ICON_FIRST].h : CRIMSON_ATLAS_H; }
-static const BYTE *image_px(U32 i) { return i < LABEL_COUNT ? lab[i].px : shown_pack && pack_img[i] ? pack_img[i]->px : i == PANEL_IMAGE ? panel_px : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].px : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].px : i >= ICON_FIRST ? icons[i - ICON_FIRST].px : crimson_atlas; }
+static BYTE ko_img[IMAGES];        /* Korean images: one blank pixel while a pack is shown, so a pack fits the atlas beside them */
+static const BYTE blank_px[4];
+static U32 image_w(U32 i) { return shown_pack && ko_img[i] ? 1 : i < LABEL_COUNT ? lab[i].w : shown_pack && pack_img[i] ? pack_img[i]->w : i == PANEL_IMAGE ? 4 : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].w : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].w : i >= ICON_FIRST ? icons[i - ICON_FIRST].w : CRIMSON_ATLAS_W; }
+static U32 image_h(U32 i) { return shown_pack && ko_img[i] ? 1 : i < LABEL_COUNT ? lab[i].h : shown_pack && pack_img[i] ? pack_img[i]->h : i == PANEL_IMAGE ? 4 : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].h : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].h : i >= ICON_FIRST ? icons[i - ICON_FIRST].h : CRIMSON_ATLAS_H; }
+static const BYTE *image_px(U32 i) { return shown_pack && ko_img[i] ? blank_px : i < LABEL_COUNT ? lab[i].px : shown_pack && pack_img[i] ? pack_img[i]->px : i == PANEL_IMAGE ? panel_px : i >= NAME_FIRST ? item_name_text[i - NAME_FIRST].px : i >= TEXT_FIRST ? legend_text[i - TEXT_FIRST].px : i >= ICON_FIRST ? icons[i - ICON_FIRST].px : crimson_atlas; }
 static int taller(const void *a, const void *b) {
     return (int)image_h(*(const U32 *)b) - (int)image_h(*(const U32 *)a);
 }
@@ -470,6 +472,10 @@ static U32 apply_pack(void) {
         pack_img[i] = e;
         covered++;
     }
+    for (U32 i = 0; i < LABEL_COUNT; i++) /* Korean names, the Korean legend block and its zoom row */
+        ko_img[i] = labels[i].lang == 1 || (i >= LEGEND_FIRST && i < LEGEND_FIRST + LEGEND_PER_LANG) || i == LABEL_COUNT - 2;
+    for (U32 k = 0; k < LT_PER_LANG; k++) ko_img[TEXT_FIRST + k] = 1;
+    for (U32 k = 0; k < NT_COUNT; k++) ko_img[NAME_FIRST + k] = item_name_text[k].lang == 1;
     for (U32 k = 0; k < LT_COUNT; k++) if ((pack_img[TEXT_FIRST + k] = lp_find(pack_entries, pack_count, lt_key[k])) != 0) covered++;
     for (U32 k = 0; k < NT_COUNT; k++) if ((pack_img[NAME_FIRST + k] = lp_find(pack_entries, pack_count, nt_key[k])) != 0) covered++;
     for (U32 i = 0; i < IMAGES; i++) {
@@ -484,7 +490,7 @@ static U32 apply_pack(void) {
     }
     return covered;
 }
-/* INI Language=<code> (other than en/ko) or Pack=<code>: read RE1HD.AnnotatedMap.<code>.lang beside the INI once, at start, shown
+/* INI Language=<code> (other than en/ko) or Pack=<code> (not with Language=ko): read RE1HD.AnnotatedMap.<code>.lang beside the INI once, at start, shown
  * if Language named it. Any error keeps English and logs why. The file buffer stays allocated for the session: the entries point into it. */
 static void load_language_pack(void) {
     static const char *const why[] = {"", "file too short", "not a language pack", "made for a newer version of the mod",
@@ -520,7 +526,6 @@ static void load_language_pack(void) {
     }
     pack_count = (U32)r;
     lstrcpyA(pack_code, code);
-    pack_korean = !lstrcmpiA(code, "ko");
     U32 covered = apply_pack(), texts = 0;
     for (U32 i = 0; i < LABEL_COUNT; i++) texts += label_key[i] != 0;
     for (U32 k = 0; k < LT_COUNT; k++) texts += lt_key[k] != 0;
@@ -909,7 +914,7 @@ static void build_crimson(BYTE *mgr, U32 area, U32 floor, float ox, float oy, fl
         if (minutes > 999) minutes = 999;
         do d[n++] = minutes % 10; while ((minutes /= 10) && n < 3);
         while (n--) pen = crimson_glyph(&crimson_digit[d[n]], idle, pen, ty, s);
-        pen = crimson_glyph(&crimson_unit[!(shown_pack && pack_korean)], idle, pen, ty, s); /* minutes: '분' in the ko pack, else 'm' */
+        pen = crimson_glyph(&crimson_unit[english != 0], idle, pen, ty, s); /* minutes: '분' in Korean, else 'm' */
         reserve(x, y, pen - x, is);
     }
 }
@@ -1186,13 +1191,13 @@ static void build_legend(const U32 *b1, float k, U32 W, U32 H) {
     }
     for (U32 lang = 0; lang < 2; lang++) { /* widest of both languages and of every state: a stable panel */
         U32 b = LEGEND_FIRST + lang * LEGEND_PER_LANG, l = TEXT_FIRST + lang * LT_PER_LANG;
-        for (U32 r = 0; r < 9; r++) { float w = lab[b + LG_ROW + r].w * k; if (w > col[r < 5 ? 0 : 1]) col[r < 5 ? 0 : 1] = w; }
+        for (U32 r = 0; r < 9; r++) { float w = quad_w(b + LG_ROW + r, k); if (w > col[r < 5 ? 0 : 1]) col[r < 5 ? 0 : 1] = w; }
         for (U32 i = 0; i < 3; i++) {
-            if (lab[b + LG_SCOPE + i].w * k > col[1]) col[1] = lab[b + LG_SCOPE + i].w * k;
+            if (quad_w(b + LG_SCOPE + i, k) > col[1]) col[1] = quad_w(b + LG_SCOPE + i, k);
             if (quad_w(l + LT_ITEM_NAMES + i, k) > col[0]) col[0] = quad_w(l + LT_ITEM_NAMES + i, k);
         }
         if (quad_w(l + LT_LANG, k) > col[1]) col[1] = quad_w(l + LT_LANG, k);
-        if (lab[b + LG_TITLE].w * k + quad_w(l + LT_HIDE, k) > tw + hw_hide) { tw = lab[b + LG_TITLE].w * k; hw_hide = quad_w(l + LT_HIDE, k); }
+        if (quad_w(b + LG_TITLE, k) + quad_w(l + LT_HIDE, k) > tw + hw_hide) { tw = quad_w(b + LG_TITLE, k); hw_hide = quad_w(l + LT_HIDE, k); }
         if (quad_w(LG_ZOOM + lang, k) > zw) zw = quad_w(LG_ZOOM + lang, k);
     }
     th = lab[base + LG_TITLE].h * k;
@@ -1371,7 +1376,7 @@ static void poll_keys(void) {
         int key = keys[i];
         if (!key_rest_step(&rest[i], (GetAsyncKeyState(key) & 0x8000) != 0, GetTickCount())) continue;
         if (i < GROUPS) InterlockedXor(&hidden, 1 << toggle_kind[i]);
-        else if (key == VK_OEM_5) { if (pack_count) InterlockedXor(&pack_on, 1); } /* English <-> the pack; nothing without one */
+        else if (key == VK_OEM_5) { if (pack_count) InterlockedXor(&pack_on, 1); else InterlockedXor(&english, 1); } /* English <-> the pack, else <-> Korean */
         else if (key == '9') visibility = (visibility + 1) % 3;
         else if (key == '0') InterlockedXor(&all_off, 1);
         else if (key == 'H') item_names = item_names == 1 ? 2 : item_names == 2 ? 0 : 1; /* all -> no common -> hidden -> all */
@@ -1736,11 +1741,11 @@ BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, void *reserved) {
         if (migrate) { save_settings(); log_line("settings: INI rewritten once with Version 4\r\n"); }
         exe = (BYTE *)GetModuleHandleA(0);
         if (exe != (BYTE *)0x400000) {
-            log_line("RE1HD.AnnotatedMap 1.1.0: unsupported bhd.exe; no patch applied\r\n");
+            log_line("RE1HD.AnnotatedMap 1.1.1: unsupported bhd.exe; no patch applied\r\n");
             return TRUE;
         }
         if (!pick_build()) return TRUE;
-        log_line("RE1HD.AnnotatedMap 1.1.0 loaded\r\n");
+        log_line("RE1HD.AnnotatedMap 1.1.1 loaded\r\n");
         CloseHandle(CreateThread(0, 0, install, 0, 0, 0));
     }
     return TRUE;

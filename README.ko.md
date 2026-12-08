@@ -4,7 +4,7 @@
 
 <p align="center"><img src="docs/logo.png" alt="RE1 HD Annotated Map - Survivor's Notes" width="320"></p>
 
-**상세 지도: 생존자의 메모** — Steam·GOG판 Resident Evil / Biohazard HD REMASTER의 지도에 방 이름, 잠긴 문과 열쇠, 아이템, 문서·지도, 퍼즐, 이벤트, 타자기·아이템 상자, 적을 표시하는 ASI 모드입니다. 영어는 내장되어 있고, 한국어와 다른 언어는 언어팩으로 지원합니다. 1996년 원작용이 아닙니다. 원작용은 [RE1 Annotated Map](https://github.com/eggu/resident-evil-annotated-map)을 쓰세요.
+**상세 지도: 생존자의 메모** — Steam·GOG판 Resident Evil / Biohazard HD REMASTER의 지도에 방 이름, 잠긴 문과 열쇠, 아이템, 문서·지도, 퍼즐, 이벤트, 타자기·아이템 상자, 적을 표시하는 ASI 모드입니다. 영어와 한국어가 내장되어 있고, 다른 언어는 언어팩으로 지원합니다. 1996년 원작용이 아닙니다. 원작용은 [RE1 Annotated Map](https://github.com/eggu/resident-evil-annotated-map)을 쓰세요.
 
 - 게임 자체의 지도 화면에 표시합니다. 주운 아이템, 완료한 퍼즐은 지도에서 사라집니다.
 - 방문한 방만 보거나, 지도로 공개된 방 또는 모든 방을 볼 수 있습니다.
@@ -36,7 +36,7 @@ Steam 또는 GOG판 Resident Evil / Biohazard HD REMASTER(`bhd.exe`)가 필요�
    - Fusion Fix 등으로 `dinput8.dll`이 이미 있으면 `dinput8.dll`은 건너뛰고 `scripts/`만 복사하세요.
 3. 게임을 실행하고 지도를 엽니다.
 
-한국어: `RE1-HD-Annotated-Map-Korean-<버전>.zip`도 받아 `scripts/RE1HD.AnnotatedMap.ko.lang`을 `scripts/`에 복사하고 `scripts/RE1HD.AnnotatedMap.ini`에서 `Language=ko`로 바꿉니다. 1.1.0부터 한국어는 본 모드에 내장되지 않으며, 언어팩이 없으면 지도는 영어로 표시됩니다.
+한국어: `scripts/RE1HD.AnnotatedMap.ini`에서 `Language=ko`로 바꾸거나 지도에서 `\`(₩)를 누릅니다.
 
 업그레이드할 때는 `scripts/RE1HD.AnnotatedMap.ini`를 건너뛰거나 백업 후 복원하세요.
 
@@ -58,7 +58,7 @@ Steam 또는 GOG판 Resident Evil / Biohazard HD REMASTER(`bhd.exe`)가 필요�
 | 7 | 일반 아이템 |
 | 8 | 적·크림슨 헤드 (적 표시 중 길게 누르면 부활까지 남은 시간 켜기/끄기) |
 | 9 | 방문한 방 → 공개된 방 → 모든 방 |
-| \(₩) | English / 언어팩(한국어 등 설치한 언어팩) |
+| \(₩) | English / 한국어, 언어팩을 설치했으면 English / 언어팩 |
 | - · + (숫자패드 포함) | 이름 크기 10%씩(50–150%) |
 | [ · ] | 이름 불투명도 10%씩(10–100%) |
 | Shift + - · + | 아이콘 크기 10%씩(50–200%) |

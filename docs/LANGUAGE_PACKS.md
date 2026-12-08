@@ -2,8 +2,7 @@
 
 A language pack adds a map language to RE1 HD Annotated Map without changing the mod. It is one file,
 `RE1HD.AnnotatedMap.<code>.lang`, that players put in `scripts/` next to the mod and choose with `Language=<code>` in
-`scripts/RE1HD.AnnotatedMap.ini`. In game, the `\` key switches between English and the pack. The official Korean pack (`ko`) is made the same way:
-`python tools/langpack.py export -o RE1HD.AnnotatedMap.ko.lang`.
+`scripts/RE1HD.AnnotatedMap.ini`. In game, the `\` key switches between English and the pack. Korean is built into the mod, so `ko` is not a pack code (`Language=ko` always shows the built-in Korean).
 
 The map text is drawn as images ahead of time, so the pack holds images that you render with your font. The tool
 renders them for you, so you only need to provide the translated text and a font.

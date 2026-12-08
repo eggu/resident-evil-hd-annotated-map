@@ -1,8 +1,6 @@
 """Build and package the release ZIP without accessing an installed game."""
 from pathlib import Path
-import argparse, hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
-sys.path.insert(0, str(Path(__file__).resolve().parent/'tools'))
-import langpack
+import argparse, hashlib, json, os, subprocess, sys, tempfile, zipfile
 ROOT = Path(__file__).resolve().parent
 
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -20,11 +18,9 @@ def main():
         binary = Path(d)/'RE1HD.AnnotatedMap.asi'
         # version resource + stripped symbols: an unstripped DLL without them drew antivirus false positives
         (ROOT/'src/rc_version.h').write_text(f'#define VER_STR "{version}"\n#define VER_NUM {",".join(version.split("."))},0\n')
-        # Korean ships as the ko pack since 1.1.0: compile a copy of src/ whose Korean rasters are blank
-        src = Path(d)/'src'
-        shutil.copytree(ROOT/'src', src)
-        for name, text in langpack.blank_korean().items():
-            (src/name).write_text(text, encoding='utf-8')
+        # Korean is built in (again since 1.1.1): 1.1.0 moved it to a pack and blanked the ASI's Korean rasters, and that
+        # smaller ASI drew a Bitdefender false positive (Gen:Variant.Babar); the full one scans clean
+        src = ROOT/'src'
         subprocess.run([sys.executable,'-m','ziglang','cc','-target','x86-windows-gnu',
             '-shared','-O2','-s',str(src/'re1_mapnames.c'),str(src/'version.rc'),'-o',str(binary),
             '-lkernel32','-luser32'],cwd=d,check=True)
@@ -44,13 +40,8 @@ def main():
         write_zip(dist/f'RE1-HD-Annotated-Map-{version}-without-loader.zip',
                   {n: members[n] for n in ('scripts/RE1HD.AnnotatedMap.asi', 'scripts/RE1HD.AnnotatedMap.ini',
                                            'RE1-HD-Annotated-Map-README.txt', 'LICENSE.txt', 'NOTICE.md')})
-        pack = Path(d)/'ko.lang'
-        langpack.write_pack(pack, 'ko', langpack.export_korean())
-        korean = dist/f'RE1-HD-Annotated-Map-Korean-{version}.zip'
-        write_zip(korean, {'scripts/RE1HD.AnnotatedMap.ko.lang': pack.read_bytes(),
-                           'RE1-HD-Annotated-Map-Korean-README.txt': (ROOT/'packaging/README-Korean.txt').read_bytes()})
     report = dict(version=version, asi_sha256=hashlib.sha256(blob).hexdigest(),
-        package_sha256=sha(package), korean_sha256=sha(korean), tests_run=args.test,
+        package_sha256=sha(package), tests_run=args.test,
         zig_version=subprocess.check_output([sys.executable,'-m','ziglang','version'],text=True).strip(),
         source_sha256={str(f.relative_to(ROOT)):sha(f) for f in sorted((ROOT/'src').iterdir())})
     (dist/'build-report.json').write_text(json.dumps(report,indent=2)+'\n')
